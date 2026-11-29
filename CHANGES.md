@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.1
+<!-- no-announce -->
+New: a Mac installer (.pkg). Double-click it and the VST3, the AU and the standalone app go into the right folders - no copying and no Terminal (xattr) step any more. The first time, macOS asks once: System Settings -> Privacy & Security -> Open Anyway. Under Customize you can leave parts out.
+Based on the installer Adrian Dantas (github.com/adriandantas) built for HYDRATE - thank you!
+
 ## 0.2.0
 - The sound, closer to the original (after its manual and reviews): CLASSIC oscillators now run on the old fixed 240 kHz clock with 8-bit stepped waves (the grit in the bass), MODERN is band-limited to about 18.5 kHz.
 - The analogue filter on the hardware's scale: cutoff 50 is C6 (1046.5 Hz), self-oscillation starts at resonance 80 and tunes to the cutoff, the bass thins as the resonance rises, keytrack +63 follows the keys 1:1.
