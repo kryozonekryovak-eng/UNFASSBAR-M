@@ -162,12 +162,14 @@ void Palette::layout(float width, float height)
         secs.push_back(s);
     }
     secs.push_back({ "OSC MODE / VOICE", { L(P_OSCMODE, "mode", { "classic", "modern" }), L(P_ASICBUG, "asic bug", OFFON),
-                     L(P_PLAYMODE, "play", { "poly", "mono", "unison" }), F(P_UNI_DETUNE, "uni det"), L(P_GLIDE, "glide", OFFON),
+                     L(P_PLAYMODE, "play", { "poly", "mono retrig", "mono legato", "unison" }), F(P_UNI_DETUNE, "uni det"), L(P_GLIDE, "glide", OFFON),
                      F(P_GLIDE_RATE, "glide") } });
     secs.push_back({ "MIX", { F(P_MIX_O1, "osc 1"), F(P_MIX_O2, "osc 2"), F(P_MIX_NOISE, "noise"), F(P_MIX_RING, "ring") } });
     secs.push_back({ "ANALOG FILTER", { F(P_CUTOFF, "cutoff"), F(P_RES, "reso"), F(P_F_ENVAMT, "env amt"), F(P_F_VELO, "velocity"),
                      F(P_F_KEY, "keytrack"), Sl(P_F_MSRC, "mod source", P_F_MCTRL, "mod control"), F(P_F_MAMT, "mod amt") } });
-    secs.push_back({ "VCF ENV", { F(P_FE_A, "attack"), F(P_FE_D, "decay"), F(P_FE_S, "sustain"), F(P_FE_R, "release") } });
+    secs.push_back({ "DIGITAL FILTER", { L(P_DF_TYPE, "type", { "off", "low", "band", "high" }), F(P_DF_CUTOFF, "cutoff"),
+                     F(P_DF_RES, "reso"), Sl(P_DF_MSRC, "mod source"), F(P_DF_MAMT, "mod amt") } });
+    secs.push_back({ "VCF ENV", { F(P_FE_DELAY, "delay"), F(P_FE_A, "attack"), F(P_FE_D, "decay"), F(P_FE_S, "sustain"), F(P_FE_R, "release") } });
     secs.push_back({ "VCA ENV", { F(P_AE_A, "attack"), F(P_AE_D, "decay"), F(P_AE_S, "sustain"), F(P_AE_R, "release") } });
     secs.push_back({ "VCA", { F(P_A_ENVAMT, "env amt"), F(P_A_VELO, "velocity"), F(P_PAN, "pan"), Sl(P_PAN_MSRC, "pan mod"),
                      F(P_PAN_MAMT, "pan amt"), F(P_VOLUME, "master") } });
@@ -189,8 +191,9 @@ void Palette::layout(float width, float height)
         secs.push_back(s);
     }
     for (int l = 0; l < 2; l++)
-        secs.push_back({ "LFO " + juce::String(l + 1), { F(P_LFO(l, 0), "rate"), L(P_LFO(l, 1), "shape", { "sine", "triangle", "pulse", "saw", "random", "s&h" }),
-                         Sl(P_LFO(l, 2), "clock"), F(P_LFO(l, 3), "delay") } });
+        secs.push_back({ "LFO " + juce::String(l + 1), { F(P_LFO(l, 0), "rate"), L(P_LFO(l, 1), "shape", { "sine", "triangle", "pulse", "random", "s&h" }),
+                         Sl(P_LFO(l, 2), "clock"), F(P_LFO(l, 3), "delay"), F(P_LFO(l, 4), "symmetry"),
+                         F(P_LFO(l, 5), "humanize"), L(P_LFO(l, 6), "sync", OFFON) } });
     secs.push_back({ "ARP", { L(P_AR_MODE, "mode", { "off", "normal", "one shot", "hold" }), Sl(P_AR_SYNC, "clock source", P_AR_CLOCK, "clock"),
                      F(P_AR_BPM, "speed"), Sl(P_AR_PATTERN, "pattern", P_AR_DIR, "direction"), F(P_AR_RANGE, "range") } });
     secs.push_back({ "GLOBAL", { L(P_VOICES, "voices", { "8", "16" }), L(P_QUALITY, "quality", { "eco 2x", "high 4x", "ultra 8x" }) } });

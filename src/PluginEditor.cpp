@@ -18,7 +18,7 @@ float physScale(juce::Graphics &g) { return juce::jlimit(1.0f, 3.0f, std::ceil(g
 const Colour D_BG(0xff05070b), D_INK(0xffe9eef7), D_DIM(0xff7d8796), D_FAINT(0xff2a313c), D_RED(0xffff4b3a), D_BLUE(0xff7fb4ff);
 bool isTime(int p)
 {
-    return p == P_FE_A || p == P_FE_D || p == P_FE_R || p == P_AE_A || p == P_AE_D || p == P_AE_R ||
+    return p == P_FE_DELAY || p == P_FE_A || p == P_FE_D || p == P_FE_R || p == P_AE_A || p == P_AE_D || p == P_AE_R ||
            (p >= P_WE_T1 && p < P_WE_T1 + UM_NWENV) || (p >= P_FR_T1 && p < P_FR_T1 + UM_NFENV);
 }
 } // namespace
@@ -246,7 +246,7 @@ bool Display::refresh()
     for (int k = 0; k < 2; k++) s << ";" << P.value(P_OSC(k, OP_WT)) << "/" << P.value(P_OSC(k, OP_WAVE)) << "/" << (int)std::lround(P.waveShown[k].load() * 4.0f);
     s << ";" << P.value(P_OSCMODE) << ";" << P.value(P_CUTOFF) << ";" << P.voices.load() << ";" << P.arpStep.load();
     if (S.sect == S_LFO || S.sect == S_ENV || S.sect == S_VCF || S.sect == S_ARP)
-        for (int k = 0; k < UM_NPARAM; k++) if ((k >= P_FE_A && k <= P_FR_LOOP) || (k >= P_L1_RATE && k <= P_AR_RANGE) || (k >= P_CUTOFF && k <= P_F_KEY)) s << "." << P.value(k);
+        for (int k = 0; k < UM_NPARAM; k++) if ((k >= P_DF_TYPE && k <= P_FR_LOOP) || (k >= P_L1_RATE && k <= P_AR_RANGE) || (k >= P_CUTOFF && k <= P_F_KEY)) s << "." << P.value(k);
     if (S.sect == S_LFO) for (int k = 0; k < 2; k++) s << "~" << (int)std::lround(P.lfoShown[k].load() * 20.0f);
     if (s == state) return false;
     state = s;
@@ -361,6 +361,7 @@ void Display::lfo(juce::Graphics &g, juce::Rectangle<float> r, int l)
 {
     auto &P = shell.proc;
     int sh = (int)P.value(P_LFO(l, 1));
+    const float sp = juce::jlimit(0.03f, 0.97f, 0.5f + P.value(P_LFO(l, 4)) / 128.0f);   /* SYMMETRY */
     juce::Path p;
     juce::Random rnd(77);
     float sv = 0;
@@ -368,9 +369,8 @@ void Display::lfo(juce::Graphics &g, juce::Rectangle<float> r, int l)
         float ph = (float)i / 100.0f, f = ph - std::floor(ph), y;
         switch (sh) {
         case LS_SINE: y = std::sin(2 * PI * f); break;
-        case LS_TRI: y = -(1.0f - 4.0f * std::abs(f - 0.5f)); break;
-        case LS_PULSE: y = f < 0.5f ? 1.0f : -1.0f; break;
-        case LS_SAW: y = 1.0f - 2.0f * f; break;
+        case LS_TRI: y = f < sp ? -1.0f + 2.0f * f / sp : 1.0f - 2.0f * (f - sp) / (1.0f - sp); break;
+        case LS_PULSE: y = f < sp ? 1.0f : -1.0f; break;
         case LS_RANDOM: y = std::sin(ph * 5.1f) * 0.6f + std::sin(ph * 11.3f + 1.0f) * 0.3f; break;
         default: if (i % 25 == 0) sv = rnd.nextFloat() * 2.0f - 1.0f; y = sv; break;
         }
@@ -386,8 +386,8 @@ void Display::lfo(juce::Graphics &g, juce::Rectangle<float> r, int l)
 void Display::filter(juce::Graphics &g, juce::Rectangle<float> r)
 {
     auto &P = shell.proc;
-    float fc = 440.0f * std::pow(2.0f, (P.value(P_CUTOFF) + 12.0f - 69.0f) / 12.0f);
-    float k = 4.0f * 1.55f * P.value(P_RES) / 127.0f * 0.9f;
+    float fc = 440.0f * std::pow(2.0f, (P.value(P_CUTOFF) + 34.0f - 69.0f) / 12.0f);
+    float k = 4.0f * 1.66f * P.value(P_RES) / 127.0f * 0.9f;
     juce::Path p;
     for (int i = 0; i <= 160; i++) {
         float f = 20.0f * std::pow(1000.0f, (float)i / 160.0f);
@@ -699,10 +699,14 @@ std::vector<Page> Shell::pages(Sect s) const
         }
         break;
     case S_LFO:
-        for (int l = 0; l < 2; l++) add("LFO" + juce::String(l + 1), P_LFO(l, 0), P_LFO(l, 1), P_LFO(l, 2), P_LFO(l, 3), l ? G_LFO2 : G_LFO1);
+        for (int l = 0; l < 2; l++) {
+            add("LFO" + juce::String(l + 1), P_LFO(l, 0), P_LFO(l, 1), P_LFO(l, 2), P_LFO(l, 3), l ? G_LFO2 : G_LFO1);
+            add("LFO" + juce::String(l + 1) + " > Shape", P_LFO(l, 4), P_LFO(l, 5), P_LFO(l, 6), -1, l ? G_LFO2 : G_LFO1);
+        }
         break;
     case S_ENV:
         add("ENV > VCF", P_FE_A, P_FE_D, P_FE_S, P_FE_R, G_ENV_VCF);
+        add("ENV > VCF Delay", P_FE_DELAY, -1, -1, -1, G_ENV_VCF);
         add("ENV > VCA", P_AE_A, P_AE_D, P_AE_S, P_AE_R, G_ENV_VCA);
         add("ENV > Wave Time 1-4", P_WE_T1, P_WE_T1 + 1, P_WE_T1 + 2, P_WE_T1 + 3, G_ENV_WAVE);
         add("ENV > Wave Level 1-4", P_WE_L1, P_WE_L1 + 1, P_WE_L1 + 2, P_WE_L1 + 3, G_ENV_WAVE);
@@ -717,6 +721,8 @@ std::vector<Page> Shell::pages(Sect s) const
     case S_VCF:
         add("VCF > Main", P_CUTOFF, P_RES, P_F_ENVAMT, P_F_VELO, G_VCF);
         add("VCF > Mod", P_F_KEY, P_F_MSRC, P_F_MCTRL, P_F_MAMT, G_VCF);
+        add("VCF > Digital", P_DF_TYPE, P_DF_CUTOFF, P_DF_RES, -1, G_VCF);
+        add("VCF > Digital Mod", P_DF_MSRC, P_DF_MAMT, -1, -1, G_VCF);
         break;
     case S_VCA:
         add("VCA > Main", P_A_ENVAMT, P_A_VELO, P_PAN, -1, G_ENV_VCA);

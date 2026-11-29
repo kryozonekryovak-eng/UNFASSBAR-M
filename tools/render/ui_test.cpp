@@ -24,6 +24,27 @@ int main()
         proc.getStateInformation(state);
     }
     {
+        /* a project saved by 0.1.x: its sound comes back sounding as it did */
+        UmProcessor a;
+        juce::MemoryBlock st;
+        a.getStateInformation(st);
+        auto xml = juce::AudioProcessor::getXmlFromBinary(st.getData(), (int)st.getSize());
+        xml->removeAttribute("soundVersion");
+        auto set = [&](int p, double v) { for (auto *e : xml->getChildWithTagNameIterator("PARAM")) if (e->getStringAttribute("id") == um_param_info(p)->id) e->setAttribute("value", v); };
+        set(P_CUTOFF, 100); set(P_PLAYMODE, 2); set(P_LFO(0, 1), 3); set(P_LFO(1, 1), 5);
+        juce::MemoryBlock old;
+        juce::AudioProcessor::copyXmlToBinary(*xml, old);
+        UmProcessor b;
+        b.setStateInformation(old.getData(), (int)old.getSize());
+        check((int)b.value(P_CUTOFF) == 78 && (int)b.value(P_PLAYMODE) == PM_UNISON && (int)b.value(P_LFO(0, 1)) == LS_TRI &&
+              (int)b.value(P_LFO(0, 4)) == -64 && (int)b.value(P_LFO(1, 1)) == LS_SH, "a 0.1.x project: cutoff, play mode and LFO shapes carried over");
+        juce::MemoryBlock now;
+        b.getStateInformation(now);
+        UmProcessor c;
+        c.setStateInformation(now.getData(), (int)now.getSize());
+        check((int)c.value(P_CUTOFF) == 78, "saved again: not converted twice");
+    }
+    {
         UmProcessor proc;
         { UmEditor ed(proc); check(std::abs(ed.getWidth() - W / 2) <= 2, "a new instance: the size the last one closed at (50 %)"); }
         proc.setStateInformation(state.getData(), (int)state.getSize());

@@ -138,20 +138,20 @@ int main(void)
         printf("energy above 18 kHz at C7: classic %.4f, modern %.4f\n", e[0], e[1]);
         CHECK(e[1] < e[0], "MODERN is not cleaner than CLASSIC above the band");
     }
-    /* the ASIC bug: both oscillators hot - with the bug the sum wraps (more energy up high) */
+    /* the ASIC bug: two hot triangles - with the bug their sum wraps into hard steps (much more energy up high) */
     {
         float e[2];
         for (int b = 0; b < 2; b++) {
             um_all_off(u); load(u, 0);
             um_param(u, P_ASICBUG, b); um_param(u, P_MIX_O1, 127); um_param(u, P_MIX_O2, 127);
-            um_param(u, P_OSC(1, OP_WT), 0); um_param(u, P_OSC(1, OP_WAVE), 63); um_param(u, P_OSC(0, OP_WAVE), 63);
+            um_param(u, P_OSC(1, OP_WT), 0); um_param(u, P_OSC(1, OP_WAVE), 61); um_param(u, P_OSC(0, OP_WAVE), 61);
             um_param(u, P_CUTOFF, 127);
             um_note_on(u, 45, 1.0f);
             run(u, l, r, 8192);
             run(u, l, r, 4096);
             e[b] = above(l, 4096, 4000.0f);
         }
-        printf("ASIC bug: energy above 4 kHz off %.3f, on %.3f\n", e[0], e[1]);
+        printf("ASIC bug: energy above 4 kHz off %.5f, on %.5f\n", e[0], e[1]);
         CHECK(e[1] > e[0] * 1.2f, "the ASIC bug changes nothing");
     }
     /* hard sync (MODERN): the slave a fifth up, synced - its spectrum changes */
@@ -183,6 +183,49 @@ int main(void)
         run(u, l, r, SR);
         s = stats(l + SR / 2, r + SR / 2, SR / 2);
         CHECK(s.rms < 0.005f, "the filter rings without an input at resonance 40 (rms %.4f)", s.rms);
+    }
+    /* like the hardware: cutoff 50 with the resonance high sings a C6 (1046.5 Hz); it starts singing from about 80 */
+    {
+        int onset = -1;
+        for (int res = 60; res <= 100 && onset < 0; res += 2) {
+            um_all_off(u); load(u, 0);
+            um_param(u, P_MIX_O1, 0); um_param(u, P_MIX_O2, 0); um_param(u, P_F_ENVAMT, 0);
+            um_param(u, P_CUTOFF, 50); um_param(u, P_RES, (float)res);
+            um_note_on(u, 60, 1.0f);
+            run(u, l, r, SR);
+            stats_t s = stats(l + SR / 2, r + SR / 2, SR / 2);
+            if (s.rms > 0.01f) onset = res;
+        }
+        printf("self-oscillation starts at resonance %d\n", onset);
+        CHECK(onset >= 74 && onset <= 86, "self-oscillation starts at %d, not about 80", onset);
+        um_all_off(u); load(u, 0);
+        um_param(u, P_MIX_O1, 0); um_param(u, P_MIX_O2, 0); um_param(u, P_F_ENVAMT, 0);
+        um_param(u, P_CUTOFF, 50); um_param(u, P_RES, 100);
+        um_note_on(u, 60, 1.0f);
+        run(u, l, r, SR);
+        int zc = 0, first = -1, last = -1;
+        for (int i = SR / 2 + 1; i < SR; i++)
+            if (l[i - 1] <= 0.0f && l[i] > 0.0f) { if (first < 0) first = i; last = i; zc++; }
+        float hz = zc > 1 ? (float)(zc - 1) * SR / (float)(last - first) : 0.0f;
+        printf("cutoff 50, resonance 100: sings at %.1f Hz (C6 = 1046.5)\n", hz);
+        CHECK(hz > 1046.5f * 0.94f && hz < 1046.5f * 1.06f, "cutoff 50 sings at %.1f Hz, not C6", hz);
+    }
+    /* the analogue path saturates from oscillator level 75: clean below it, compressing above */
+    {
+        float g[3]; const int lv[3] = { 40, 75, 127 };
+        for (int k = 0; k < 3; k++) {
+            um_all_off(u); load(u, 0);
+            um_param(u, P_OSCMODE, 1); um_param(u, P_OSC(0, OP_WT), 0); um_param(u, P_OSC(0, OP_WAVE), 61);
+            um_param(u, P_MIX_O2, 0); um_param(u, P_MIX_O1, (float)lv[k]); um_param(u, P_CUTOFF, 127); um_param(u, P_RES, 0);
+            um_param(u, P_VOLUME, 40);
+            um_note_on(u, 45, 1.0f);
+            run(u, l, r, 8192); run(u, l, r, 4096);
+            stats_t s = stats(l, r, 4096);
+            g[k] = s.rms / (float)lv[k];
+        }
+        printf("gain per level step 40 / 75 / 127: %.5f / %.5f / %.5f\n", g[0], g[1], g[2]);
+        CHECK(g[1] > g[0] * 0.9f, "already squashed at level 75");
+        CHECK(g[2] < g[0] * 0.85f, "no saturation at level 127");
     }
     /* CC 74: around the cutoff knob, not instead of it */
     {

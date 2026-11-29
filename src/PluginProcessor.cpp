@@ -1,3 +1,4 @@
+#include <functional>
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
 #include "PluginProcessor.h"
@@ -257,6 +258,23 @@ juce::File UmProcessor::presetFolder()
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("UNFASSBAR M").getChildFile("Sounds");
 }
 
+/* sounds saved by 0.1.x: the cutoff's scale moved (50 is now C6, as on the hardware), PLAY got MONO RETRIG and MONO
+   LEGATO, the LFO lost SAW (a triangle at full symmetry is one) */
+static constexpr int SOUND_VERSION = 2;
+static void upgradeSound(int from, const std::function<bool(int, float &)> &get, const std::function<void(int, float)> &set)
+{
+    if (from >= 2) return;
+    float x;
+    if (get(P_CUTOFF, x)) set(P_CUTOFF, juce::jmax(0.0f, x - 22.0f));
+    if (get(P_PLAYMODE, x)) set(P_PLAYMODE, x >= 1.5f ? (float)PM_UNISON : x >= 0.5f ? (float)PM_LEGATO : (float)PM_POLY);
+    for (int l = 0; l < UM_NLFO; l++)
+        if (get(P_LFO(l, 1), x)) {
+            int sh = (int)std::lround(x);
+            if (sh == 3) { set(P_LFO(l, 1), (float)LS_TRI); set(P_LFO(l, 4), -64.0f); }
+            else if (sh >= 4) set(P_LFO(l, 1), (float)(sh - 1));
+        }
+}
+
 void UmProcessor::loadUserPresets()
 {
     userPresets.clear();
@@ -273,6 +291,9 @@ void UmProcessor::loadUserPresets()
             /* (by the parameters' ids: a later version's new parameters take INIT's values) */
             for (int i = 0; i < UM_NPARAM; i++)
                 u.v[(size_t)i] = juce::jlimit(um_param_min(i), um_param_max(i), (float)xml->getDoubleAttribute(um_param_info(i)->id, def[(size_t)i]));
+            upgradeSound(xml->getIntAttribute("version", 1),
+                         [&](int p, float &v) { if (!xml->hasAttribute(um_param_info(p)->id)) return false; v = u.v[(size_t)p]; return true; },
+                         [&](int p, float v) { u.v[(size_t)p] = juce::jlimit(um_param_min(p), um_param_max(p), v); });
             userPresets.push_back(std::move(u));
         }
 }
@@ -283,7 +304,7 @@ int UmProcessor::savePreset(const juce::String &name)
     if (clean.isEmpty()) return -1;
     juce::XmlElement xml("UNFASSBARMSOUND");
     xml.setAttribute("name", clean);
-    xml.setAttribute("version", 1);
+    xml.setAttribute("version", SOUND_VERSION);
     for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(um_param_info(i)->id, (double)value(i));
     auto folder = presetFolder();
     folder.createDirectory();
@@ -308,6 +329,7 @@ void UmProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("program", program);
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiPalette", uiPalette.load());
+    xml->setAttribute("soundVersion", SOUND_VERSION);
     copyXmlToBinary(*xml, dest);
 }
 
@@ -318,6 +340,15 @@ void UmProcessor::setStateInformation(const void *data, int size)
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 1));
     uiScale.store((float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
+    {
+        auto param = [&](int p) -> juce::XmlElement * {
+            for (auto *e : xml->getChildWithTagNameIterator("PARAM")) if (e->getStringAttribute("id") == um_param_info(p)->id) return e;
+            return nullptr;
+        };
+        upgradeSound(xml->getIntAttribute("soundVersion", 1),
+                     [&](int p, float &v) { auto *e = param(p); if (!e) return false; v = (float)e->getDoubleAttribute("value"); return true; },
+                     [&](int p, float v) { if (auto *e = param(p)) e->setAttribute("value", (double)v); });
+    }
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     comparing = false;
     std::vector<float> v;
