@@ -4,7 +4,13 @@
  * pink noise, ring modulation) driving the analogue ladder low-pass, the VCA with its pan; four envelopes; the two
  * LFOs and the arpeggiator are the instrument's. The oscillators and the filters run oversampled; the voices are
  * summed there and brought down to the host's rate once per channel. Modulation runs at a control rate (every 16
- * samples), ramped across the block so nothing steps. */
+ * samples), ramped across the block so nothing steps.
+ *
+ * CLASSIC as the Microwave I did it: each oscillator reads its 8-bit wave at a fixed 240 kHz clock, sample by sample
+ * without interpolation or anti-aliasing - what comes out is what the DAC held between ticks (here: averaged over each
+ * oversampled step, exactly). MODERN as the Microwave II: band-limited waves for a 40 kHz rate, interpolated. The mixer
+ * reaches the analogue filter's saturation from about level 75; the ASIC bug wraps the oscillators' sum when their
+ * levels add up past 128. */
 #include "um.h"
 #include <math.h>
 #include <stdlib.h>
@@ -15,12 +21,14 @@
 #define MAXOS 8
 #define NHELD 16
 #define NLEV 7
+#define CLASSIC_RATE 240000.0f
 
 const float *um__mip(int t, int w, int level);
 const int8_t *um__cls(int t, int w);
 
 /* ------------------------------------------------------------------ helpers --- */
 static inline float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
+static inline float juce_min(float a, float b) { return a < b ? a : b; }
 static inline float tanh_f(float x)      /* a cheap tanh (to +-1 by |x| = 3) */
 {
     x = clampf(x, -3.0f, 3.0f);
@@ -74,7 +82,7 @@ static const uint16_t PATTERNS[UM_NPATTERN] = {
 /* ---------------------------------------------------------------- the parts --- */
 enum { ST_IDLE, ST_ATTACK, ST_DECAY, ST_SUSTAIN, ST_RELEASE };
 typedef struct { int stage; float lvl; } adsr_t;
-typedef struct { int seg, done; float from, lvl, pos; } pts_t;   /* the WAVE and FREE envelopes: heading to point seg+1 */
+typedef struct { int seg, done, rel; float from, lvl, pos; } pts_t;   /* the WAVE and FREE envelopes: heading to point seg+1 */
 
 typedef struct {
     int on;                              /* sounding (until the VCA envelope ends) */
@@ -98,6 +106,11 @@ typedef struct {
     float mwk[2][3];                     /* their weights: wave blend, level blend */
     const int8_t *cw[2];                 /* CLASSIC: the wave */
     int fresh;                           /* (started inside a block: its control values made at once) */
+    float ctick[2], cval[2], cdt[2], cdt0[2];  /* CLASSIC: where in the 240 kHz tick, the value held, the step a tick */
+    float fdelay;                        /* the VCF envelope's delay still to run (seconds) */
+    float lph[UM_NLFO], lval[UM_NLFO], lsh[UM_NLFO], lr0[UM_NLFO], lr1[UM_NLFO], lmul[UM_NLFO];   /* its own LFOs */
+    float dfs1, dfs2, dfg, dfk;          /* the digital filter: its state, its coefficients */
+    int dftype;
 } voice_t;
 
 struct um {
@@ -115,7 +128,7 @@ struct um {
     float pk[7];
     hb_t hb[2][3];
     float dcx[2], dcy[2];
-    float lfo_ph[UM_NLFO], lfo_v[UM_NLFO], lfo_sh[UM_NLFO], lfo_r0[UM_NLFO], lfo_r1[UM_NLFO];
+    float lfo_ph[UM_NLFO], lfo_v[UM_NLFO], lfo_sh[UM_NLFO], lfo_r0[UM_NLFO], lfo_r1[UM_NLFO], lfo_rA[UM_NLFO], lfo_rB[UM_NLFO], lfo_sh2[UM_NLFO];
     int ctl;                             /* samples left in the control block */
     double host_bpm, host_ppq, ppq;
     int host_playing;
@@ -161,6 +174,7 @@ um_t *um_new(float sr)
     u->bright = 0.5f;
     u->last_pitch = 60.0f;
     u->mono_note = -1;
+    for (int l = 0; l < UM_NLFO; l++) u->lfo_sh2[l] = 1.0f;
     for (int i = 0; i < UM_MAXVOICES; i++) { u->v[i].note = 60; u->v[i].pitch = u->v[i].target = 60.0f; }
     um_set_rate(u, sr);
     um_defaults(u);
@@ -178,7 +192,7 @@ void um_set_rate(um_t *u, float sr)
 /* ---------------------------------------------------------------------- voices --- */
 static int nvoices(const um_t *u) { return (int)u->p[P_VOICES] == V_16 ? 16 : 8; }
 
-static void pts_start(pts_t *e) { e->seg = 0; e->done = 0; e->from = 0; e->lvl = 0; e->pos = 0; }
+static void pts_start(pts_t *e) { e->seg = 0; e->done = 0; e->rel = 0; e->from = 0; e->lvl = 0; e->pos = 0; }
 
 static void voice_start(um_t *u, voice_t *v, int note, float vel, int retrig, float uni, float unipan)
 {
@@ -204,10 +218,17 @@ static void voice_start(um_t *u, voice_t *v, int note, float vel, int retrig, fl
         if (!v->on) { v->fe.lvl = 0; v->ae.lvl = 0; memset(v->y, 0, sizeof v->y); v->fbz = 0; v->gain0 = v->gain = 0; v->gc = 0; v->pan = 0; }
         pts_start(&v->we);
         pts_start(&v->fr);
-        for (int l = 0; l < UM_NLFO; l++) v->fade[l] = 0;
+        for (int l = 0; l < UM_NLFO; l++) {
+            v->fade[l] = 0;
+            v->lph[l] = 0; v->lmul[l] = 1.0f;               /* (SYNC off: each note starts its LFO over) */
+            v->lr0[l] = 0; v->lr1[l] = rndf(&u->seed); v->lsh[l] = rndf(&u->seed);
+        }
+        v->fdelay = u->p[P_FE_DELAY] < 0.5f ? 0.0f : etime(u->p[P_FE_DELAY]) * 0.5f;
     }
     if (!v->on) {   /* (a voice from silence: its first block straight where it should be) */
         v->dt0[0] = v->dt0[1] = -1.0f;
+        v->cdt0[0] = v->cdt0[1] = -1.0f;
+        v->dfs1 = v->dfs2 = 0;
     }
     v->on = 1;
     v->fresh = 1;
@@ -236,9 +257,11 @@ static void play_on(um_t *u, int note, float vel, int fresh)
         voice_start(u, v, note, vel, 1, 0, 0);
         u->last_voice = (int)(v - u->v);
     } else {
-        int n = mode == PM_MONO ? 1 : nvoices(u);
+        int n = mode == PM_UNISON ? nvoices(u) : 1;
         float d = u->p[P_UNI_DETUNE] / 127.0f * 0.6f;
-        int legato = !fresh && u->mono_note >= 0;
+        /* MONO LEGATO (and unison): a key played while another is held glides on without a new attack; MONO RETRIG:
+           every key starts the envelopes again */
+        int legato = !fresh && u->mono_note >= 0 && mode != PM_RETRIG;
         for (int i = 0; i < n; i++) {
             float s = n > 1 ? (float)i / (float)(n - 1) * 2.0f - 1.0f : 0.0f;
             voice_start(u, &u->v[i], note, vel, !legato, s * d, s * 0.7f);
@@ -296,7 +319,7 @@ void um_note_on(um_t *u, int note, float vel)
         return;
     }
     int mode = (int)u->p[P_PLAYMODE];
-    play_on(u, note, vel, mode == PM_POLY || u->nheld == 1);
+    play_on(u, note, vel, mode == PM_POLY || u->nheld == 1 || mode == PM_RETRIG);
 }
 
 void um_note_off(um_t *u, int note)
@@ -366,20 +389,14 @@ static int arp_next(um_t *u, int *out)
     if (n == 0) return 0;
     int notes[NHELD];
     memcpy(notes, u->latched, sizeof(int) * (size_t)n);
-    for (int i = 1; i < n; i++) for (int j = i; j > 0 && notes[j] < notes[j - 1]; j--) { int t = notes[j]; notes[j] = notes[j - 1]; notes[j - 1] = t; }
     int dir = (int)u->p[P_AR_DIR], octs = (int)u->p[P_AR_RANGE], total = n * octs;
+    if (dir != AD_MOVEUP)   /* (MOVE UP: in the order they were played) */
+        for (int i = 1; i < n; i++) for (int j = i; j > 0 && notes[j] < notes[j - 1]; j--) { int t = notes[j]; notes[j] = notes[j - 1]; notes[j - 1] = t; }
     if (dir == AD_CHORD) {   /* every note at once, an octave up each step through the range */
         u->arp_idx = u->arp_idx < 0 ? 0 : (u->arp_idx + 1) % octs;
         for (int i = 0; i < n; i++) out[i] = (int)clampf((float)(notes[i] + 12 * u->arp_idx), 0, 127);
         if (u->arp_idx == 0) u->arp_count++;
         return n;
-    }
-    if (dir == AD_RANDOM) {
-        int i = (int)(rnd(&u->seed) % (uint32_t)total);
-        out[0] = (int)clampf((float)(notes[i % n] + 12 * (i / n)), 0, 127);
-        u->arp_idx = u->arp_idx < 0 ? 0 : (u->arp_idx + 1) % total;   /* (a pass: as many steps as notes) */
-        if (u->arp_idx == 0) u->arp_count++;
-        return 1;
     }
     int alt = dir == AD_ALTUP || dir == AD_ALTDOWN;
     if (u->arp_idx < 0) { u->arp_idx = 0; u->arp_dir = 1; }
@@ -474,6 +491,8 @@ static float wenv_tick(um_t *u, pts_t *e, float dt, int gate)
         e->seg = ls; e->from = e->lvl;
     }
     if (e->seg >= UM_NWENV) { e->done = 1; return e->lvl; }
+    /* LOOP START after KEY OFF: the release loops, between the key off point and the loop start */
+    if (!gate && loop && ls > keyoff && e->seg >= ls && e->pos == 0.0f) { e->seg = keyoff; e->from = e->lvl; }
     float target = P[P_WE_L1 + e->seg] / 127.0f;
     float dur = P[P_WE_T1 + e->seg] <= 0 ? 0.0005f : etime(P[P_WE_T1 + e->seg]) * 0.5f;
     e->pos += dt / dur;
@@ -494,10 +513,10 @@ static float fenv_tick(um_t *u, pts_t *e, float dt, int gate)
 {
     const float *P = u->p;
     int loop = (int)P[P_FR_LOOP];
-    if (!gate && e->seg < 3 && loop != FL_RELLOOP && !e->done) { e->seg = 3; e->from = e->lvl; e->pos = 0; }
+    if (!gate && e->seg < 3 && !e->rel && !e->done) { e->seg = 3; e->from = e->lvl; e->pos = 0; e->rel = 1; }
     if (e->done) return e->lvl;
-    if (gate && e->seg == 3 && loop != FL_RELLOOP) {
-        if (loop == FL_LOOP) { e->seg = 0; e->from = e->lvl; e->pos = 0; }
+    if (gate && e->seg == 3) {
+        if (loop != FL_OFF) { e->seg = 0; e->from = e->lvl; e->pos = 0; }   /* (LOOP: round 1..3 while the key is down) */
         else return e->lvl;
     }
     float target = P[P_FR_L1 + e->seg] / 64.0f;
@@ -506,43 +525,67 @@ static float fenv_tick(um_t *u, pts_t *e, float dt, int gate)
     if (e->pos >= 1.0f) {
         e->lvl = target; e->from = target; e->pos = 0;
         e->seg++;
-        if (e->seg >= UM_NFENV) { if (loop == FL_RELLOOP) e->seg = 0; else e->done = 1; }
+        /* RELEASE LOOP: after the release, round again between points 1 and 3 */
+        if (e->seg >= UM_NFENV) { if (loop == FL_RELLOOP) e->seg = 1; else e->done = 1; }
     } else e->lvl = e->from + (target - e->from) * e->pos;
     return e->lvl;
 }
 
 /* ---------------------------------------------------------------------------- LFOs --- */
+/* a shape at a phase; SYMMETRY moves the middle (a pulse's width, a triangle towards a saw) */
+static float lfo_shape(int sh, float p, float symm, float r0, float r1, float held)
+{
+    float m = 0.5f + clampf(symm / 64.0f, -1.0f, 1.0f) * 0.49f;
+    float q = p < m ? p / m * 0.5f : 0.5f + (p - m) / (1.0f - m) * 0.5f;
+    switch (sh) {
+    case LS_SINE: return sinf(2.0f * PI_F * q);
+    case LS_TRI: return q < 0.25f ? 4.0f * q : q < 0.75f ? 2.0f - 4.0f * q : 4.0f * q - 4.0f;
+    case LS_PULSE: return p < m ? 1.0f : -1.0f;
+    case LS_RANDOM: { float k = p * p * (3.0f - 2.0f * p); return r0 + (r1 - r0) * k; }
+    default: return held;
+    }
+}
 static void lfo_tick(um_t *u, float dt)
 {
-    double bpm = (int)u->p[P_AR_SYNC] == AS_HOST && u->host_bpm > 1.0 ? u->host_bpm : u->p[P_AR_BPM];
+    /* the instrument's LFOs: what every voice follows when its LFO is synced (SYNC on, or clocked to the host) */
     for (int l = 0; l < UM_NLFO; l++) {
         int clk = (int)u->p[P_LFO(l, 2)], sh = (int)u->p[P_LFO(l, 1)];
         float before = u->lfo_ph[l];
         if (clk > 0) {
             double ph = u->ppq / LCLKQ[clk];
             u->lfo_ph[l] = (float)(ph - floor(ph));
-            (void)bpm;
         } else {
-            u->lfo_ph[l] += lfo_hz(u->ps[P_LFO(l, 0)]) * dt;
+            u->lfo_ph[l] += lfo_hz(u->ps[P_LFO(l, 0)]) * u->lfo_sh2[l] * dt;
             u->lfo_ph[l] -= floorf(u->lfo_ph[l]);
         }
-        if (u->lfo_ph[l] < before) {   /* a new cycle */
-            u->lfo_r0[l] = u->lfo_r1[l];
-            u->lfo_r1[l] = rndf(&u->seed);
-            /* S&H samples the other LFO (both S&H: noise) */
+        if (u->lfo_ph[l] < before) {   /* a new cycle: the random's next point, S&H samples the other LFO, humanize */
+            u->lfo_rA[l] = u->lfo_rB[l];
+            u->lfo_rB[l] = rndf(&u->seed);
             int other = 1 - l;
             u->lfo_sh[l] = (int)u->p[P_LFO(other, 1)] == LS_SH ? rndf(&u->seed) : u->lfo_v[other];
+            u->lfo_sh2[l] = 1.0f + u->p[P_LFO(l, 5)] / 127.0f * 0.6f * rndf(&u->seed);
         }
-        float p = u->lfo_ph[l], y;
-        switch (sh) {
-        case LS_SINE: y = sinf(2.0f * PI_F * p); break;
-        case LS_TRI: y = 1.0f - 4.0f * fabsf(p - 0.5f); y = -y; break;
-        case LS_PULSE: y = p < 0.5f ? 1.0f : -1.0f; break;
-        case LS_SAW: y = 1.0f - 2.0f * p; break;
-        case LS_RANDOM: { float k = p * p * (3.0f - 2.0f * p); y = u->lfo_r0[l] + (u->lfo_r1[l] - u->lfo_r0[l]) * k; break; }
-        default: y = u->lfo_sh[l]; break;
+        u->lfo_v[l] = lfo_shape(sh, u->lfo_ph[l], u->ps[P_LFO(l, 4)], u->lfo_rA[l], u->lfo_rB[l], u->lfo_sh[l]);
+    }
+}
+
+/* a voice's own LFOs (SYNC off): restarted with each note, each running free */
+static void voice_lfos(um_t *u, voice_t *v, float dt)
+{
+    for (int l = 0; l < UM_NLFO; l++) {
+        if (u->p[P_LFO(l, 6)] > 0.5f || (int)u->p[P_LFO(l, 2)] > 0) { v->lval[l] = u->lfo_v[l]; continue; }
+        int sh = (int)u->p[P_LFO(l, 1)];
+        float before = v->lph[l];
+        v->lph[l] += lfo_hz(u->ps[P_LFO(l, 0)]) * v->lmul[l] * dt;
+        v->lph[l] -= floorf(v->lph[l]);
+        if (v->lph[l] < before) {
+            v->lr0[l] = v->lr1[l];
+            v->lr1[l] = rndf(&u->seed);
+            int other = 1 - l;
+            v->lsh[l] = (int)u->p[P_LFO(other, 1)] == LS_SH ? rndf(&u->seed) : v->lval[other];
+            v->lmul[l] = 1.0f + u->p[P_LFO(l, 5)] / 127.0f * 0.6f * rndf(&u->seed);
         }
-        u->lfo_v[l] = y;
+        v->lval[l] = lfo_shape(sh, v->lph[l], u->ps[P_LFO(l, 4)], v->lr0[l], v->lr1[l], v->lsh[l]);
     }
 }
 
@@ -551,7 +594,11 @@ static void lfo_tick(um_t *u, float dt)
 static void voice_control(um_t *u, voice_t *v, float dtb)
 {
     const float *P = u->ps;
-    float fe = adsr_tick(&v->fe, P[P_FE_A], P[P_FE_D], P[P_FE_S], P[P_FE_R], dtb, v->gate);
+    /* the VCF envelope waits out its DELAY (a key let go before: straight to its release) */
+    float fe;
+    if (v->fdelay > 0.0f && v->gate) { v->fdelay -= dtb; fe = v->fe.lvl; }
+    else { v->fdelay = 0.0f; fe = adsr_tick(&v->fe, P[P_FE_A], P[P_FE_D], P[P_FE_S], P[P_FE_R], dtb, v->gate); }
+    voice_lfos(u, v, dtb);
     float ae = adsr_tick(&v->ae, P[P_AE_A], P[P_AE_D], P[P_AE_S], P[P_AE_R], dtb, v->gate);
     float we = wenv_tick(u, &v->we, dtb, v->gate);
     float fr = fenv_tick(u, &v->fr, dtb, v->gate);
@@ -568,7 +615,7 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
     } else v->pitch = v->target;
 
     float src[NMS], ctl[NMC];
-    src[MS_OFF] = 0; src[MS_LFO1] = u->lfo_v[0] * v->fade[0]; src[MS_LFO2] = u->lfo_v[1] * v->fade[1];
+    src[MS_OFF] = 0; src[MS_LFO1] = v->lval[0] * v->fade[0]; src[MS_LFO2] = v->lval[1] * v->fade[1];
     src[MS_VCFENV] = fe; src[MS_VCAENV] = ae; src[MS_WAVEENV] = we; src[MS_FREEENV] = fr; src[MS_VELO] = v->vel;
     src[MS_KEY] = ((float)v->note - 60.0f) / 64.0f; src[MS_WHEEL] = u->wheel; src[MS_ATOUCH] = u->atouch;
     src[MS_BEND] = u->bendv; src[MS_BREATH] = u->breath;
@@ -584,6 +631,9 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
         float ndt = hz / u->osr;
         v->dt0[o] = v->dt0[o] < 0 ? ndt : v->dt[o];
         v->dt[o] = ndt;
+        float cdt = hz / CLASSIC_RATE;                      /* (CLASSIC: the wave's step at each 240 kHz tick) */
+        v->cdt0[o] = v->cdt0[o] < 0 ? cdt : v->cdt[o];
+        v->cdt[o] = cdt;
         /* the wave: the start wave, moved by the WAVE envelope (its depth by velocity), the key, the modulation */
         int t = (int)u->p[B + OP_WT], w = (int)u->p[B + OP_WAVE];
         float pos;
@@ -601,8 +651,8 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
         } else {
             int w0 = (int)floorf(pos), w1 = pos >= 61.0f ? w0 : (w0 < 60 ? w0 + 1 : 60);
             float kw = pos >= 61.0f ? 0.0f : pos - (float)w0;
-            /* the band: as many harmonics as fit under the host's Nyquist */
-            float maxh = 0.48f * u->sr / hz;
+            /* the band: as many harmonics as a 40 kHz rate holds (the Microwave II's), never past the host's */
+            float maxh = juce_min(18500.0f, 0.46f * u->sr) / hz;
             float lv = clampf(log2f(64.0f / clampf(maxh, 1.0f, 64.0f)), 0.0f, (float)(NLEV - 1));
             /* (two levels blended: the darker one that fits, the brighter one above it fading out as the pitch
                rises - no step where one gives way to the other) */
@@ -615,15 +665,25 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
             v->mwk[o][0] = kw; v->mwk[o][1] = kl;
         }
     }
-    /* the filter: cutoff in semitones (0: about 16 Hz, 127 past hearing), its envelope by velocity, keytrack about
-       C3, the modulation, CC 74 around the knob */
-    float semis = P[P_CUTOFF] + 12.0f + P[P_F_ENVAMT] / 64.0f * 96.0f * fe * velf(P[P_F_VELO], v->vel) +
+    /* the analogue filter: cutoff in semitones (the hardware's scale: 50 is C6, 1046.5 Hz, where it rings at resonance
+       80), its envelope by ENV AMT plus VELOCITY times the key's velocity, KEYTRACK 63 a full 1:1 about C3, the
+       modulation, CC 74 around the knob */
+    float semis = P[P_CUTOFF] + 34.0f + (P[P_F_ENVAMT] + P[P_F_VELO] * v->vel) / 64.0f * 96.0f * fe +
                   P[P_F_KEY] / 63.0f * ((float)v->note - 60.0f) + P[P_F_MAMT] / 64.0f * 72.0f * src[(int)u->p[P_F_MSRC]] * ctl[(int)u->p[P_F_MCTRL]] +
                   (u->bright - 0.5f) * 72.0f;
-    float fhz = clampf(mtof(clampf(semis, 0.0f, 140.0f)), 10.0f, 0.42f * u->osr);
+    float fhz = clampf(mtof(clampf(semis, 0.0f, 150.0f)), 10.0f, juce_min(21000.0f, 0.42f * u->osr));
     v->gc0 = v->gc > 0 ? v->gc : 1.0f - expf(-2.0f * PI_F * fhz / u->osr);
     v->gc = 1.0f - expf(-2.0f * PI_F * fhz / u->osr);
-    v->kres = 1.55f * clampf(P[P_RES] / 127.0f, 0, 1);
+    v->kres = 1.66f * clampf(P[P_RES] / 127.0f, 0, 1);
+    /* the digital filter (12 dB, state variable, before the analogue one): its own cutoff and resonance, one modulation;
+       it never self-oscillates */
+    v->dftype = (int)u->p[P_DF_TYPE];
+    if (v->dftype != DF_OFF) {
+        float ds = P[P_DF_CUTOFF] + 34.0f + P[P_DF_MAMT] / 64.0f * 72.0f * src[(int)u->p[P_DF_MSRC]] + P[P_F_KEY] / 63.0f * ((float)v->note - 60.0f) * 0.5f;
+        float dhz = clampf(mtof(clampf(ds, 0.0f, 150.0f)), 15.0f, 0.24f * u->osr);
+        v->dfg = tanf(PI_F * dhz / u->osr);
+        v->dfk = 2.0f - 1.9f * clampf(P[P_DF_RES] / 127.0f, 0, 1);
+    }
     /* the VCA */
     v->gain0 = v->gain;
     v->gain = ae * P[P_A_ENVAMT] / 127.0f * velf(P[P_A_VELO], v->vel);
@@ -672,8 +732,11 @@ void um_render(um_t *u, float *L, float *R, int n)
 
         const float ramp = (float)(CB - u->ctl) / (float)CB;   /* where in the block: 0 .. 15/16 */
         u->ctl--;
-        const float gmix1 = u->ps[P_MIX_O1] / 64.0f, gmix2 = u->ps[P_MIX_O2] / 64.0f;
-        const float gnoise = u->ps[P_MIX_NOISE] / 64.0f, gring = modern ? u->ps[P_MIX_RING] / 64.0f : 0.0f;
+        /* the mixer's levels as parts of the whole: two oscillators at 127 reach 2 (the old chip overflows past 1, i.e. a
+           level sum past 128); one oscillator at 75 reaches the filter's saturation */
+        const float gmix1 = u->ps[P_MIX_O1] / 127.0f, gmix2 = u->ps[P_MIX_O2] / 127.0f;
+        const float gnoise = u->ps[P_MIX_NOISE] / 127.0f, gring = modern ? u->ps[P_MIX_RING] / 127.0f : 0.0f;
+        const float ostick = CLASSIC_RATE / u->osr;          /* (240 kHz ticks in an oversampled step) */
         for (int s = 0; s < os; s++) { accL[s] = 0; accR[s] = 0; }
         /* pink noise, one source for all (Paul Kellet's filter on white), at the oversampled rate */
         float noise[MAXOS];
@@ -694,6 +757,9 @@ void um_render(um_t *u, float *L, float *R, int n)
             float g = v->gain0 + (v->gain - v->gain0) * ramp;
             float pan = v->pan0 + (v->pan - v->pan0) * ramp;
             float kres = v->kres;
+            float c1 = v->cdt0[0] + (v->cdt[0] - v->cdt0[0]) * ramp, c2 = v->cdt0[1] + (v->cdt[1] - v->cdt0[1]) * ramp;
+            const int df = v->dftype;
+            const float dg = v->dfg, dk = v->dfk, dh = 1.0f / (1.0f + dg * (dg + dk));
             float a = (pan + 1.0f) * 0.25f * PI_F;
             float gl = cosf(a) * 1.4142f * g, gr = sinf(a) * 1.4142f * g;
             for (int s = 0; s < os; s++) {
@@ -701,30 +767,55 @@ void um_render(um_t *u, float *L, float *R, int n)
                 if (modern) {
                     o1 = read_modern(v, 0, v->ph[0]);
                     o2 = read_modern(v, 1, v->ph[1]);
+                    v->ph[0] += d1;
+                    int wrap = 0; float frac = 0;
+                    if (v->ph[0] >= 1.0f) { v->ph[0] -= 1.0f; wrap = 1; frac = v->ph[0] / d1; }
+                    v->ph[1] += d2;
+                    if (sync && wrap) v->ph[1] = frac * d2;
+                    if (v->ph[1] >= 1.0f) v->ph[1] -= floorf(v->ph[1]);
                 } else {
-                    o1 = (float)v->cw[0][(int)(v->ph[0] * UM_WAVELEN) & (UM_WAVELEN - 1)] * (1.0f / 127.0f);
-                    o2 = (float)v->cw[1][(int)(v->ph[1] * UM_WAVELEN) & (UM_WAVELEN - 1)] * (1.0f / 127.0f);
+                    /* CLASSIC: the 240 kHz clock; at each tick the wave's next 8-bit sample is latched (no interpolation),
+                       the DAC holds it till the next tick - this step takes the average of what was held through it */
+                    float outv[2];
+                    const float cd[2] = { c1, c2 };
+                    for (int o = 0; o < 2; o++) {
+                        float left = ostick, accv = 0.0f, t = v->ctick[o], hv = v->cval[o];
+                        while (left > 0.0f) {
+                            float seg = 1.0f - t;
+                            if (seg > left) { accv += hv * left; t += left; break; }
+                            accv += hv * seg; left -= seg; t = 0.0f;
+                            v->ph[o] += cd[o];
+                            v->ph[o] -= floorf(v->ph[o]);
+                            hv = (float)v->cw[o][(int)(v->ph[o] * UM_WAVELEN) & (UM_WAVELEN - 1)] * (1.0f / 127.0f);
+                        }
+                        v->ctick[o] = t; v->cval[o] = hv;
+                        outv[o] = accv / ostick;
+                    }
+                    o1 = outv[0]; o2 = outv[1];
                 }
-                v->ph[0] += d1;
-                int wrap = 0; float frac = 0;
-                if (v->ph[0] >= 1.0f) { v->ph[0] -= 1.0f; wrap = 1; frac = v->ph[0] / d1; }
-                v->ph[1] += d2;
-                if (sync && wrap) v->ph[1] = frac * d2;
-                if (v->ph[1] >= 1.0f) v->ph[1] -= floorf(v->ph[1]);
                 float mx = o1 * gmix1 + o2 * gmix2;
                 if (bug) mx = mx - 2.0f * floorf((mx + 1.0f) * 0.5f);   /* the old chip: the sum overflows and wraps */
-                mx += noise[s] * gnoise + o1 * o2 * gring;
-                /* into the filter: clean to about 75 on one oscillator, then into saturation */
-                float x = tanh_f(mx * 0.82f);
+                mx += noise[s] * gnoise * 2.0f + o1 * o2 * gring * 2.0f;
+                /* the digital filter, if it is on (a state-variable 12 dB, zero-delay) */
+                if (df != DF_OFF) {
+                    float hp = (mx - (dk + dg) * v->dfs1 - v->dfs2) * dh;
+                    float bp = dg * hp + v->dfs1; v->dfs1 = dg * hp + bp;
+                    float lp = dg * bp + v->dfs2; v->dfs2 = dg * bp + lp;
+                    mx = df == DF_LP ? lp : df == DF_BP ? bp * dk : hp;
+                }
+                /* into the analogue filter: clean to about 75 on one oscillator, then into saturation */
+                float ax = fabsf(mx), x = mx;
+                if (ax > 0.59f) x = copysignf(0.59f + 0.41f * tanh_f((ax - 0.59f) * 2.44f), mx);   /* (the knee: level 75) */
+                x = x * 1.62f + noise[s] * 2e-4f;   /* (a real circuit's hiss: what starts it ringing) */
                 float fb = 0.5f * (v->y[3] + v->fbz);
                 v->fbz = v->y[3];
-                float xin = x * 0.8f;
+                float xin = x * 0.45f;
                 float uu = tanh_f(xin * (1.0f + 1.1f * kres) - 4.0f * kres * (fb - 0.2f * xin));
                 v->y[0] += gc * (uu - v->y[0]); float t0 = tanh_f(v->y[0]);
                 v->y[1] += gc * (t0 - v->y[1]); float t1 = tanh_f(v->y[1]);
                 v->y[2] += gc * (t1 - v->y[2]);
                 v->y[3] += gc * (tanh_f(v->y[2]) - v->y[3]);
-                float y = v->y[3] * (1.0f + 0.55f * kres) * 1.25f;
+                float y = v->y[3] * (1.0f + 0.18f * kres) * 2.2f;   /* (the bass thins as the resonance rises: a ladder's way) */
                 accL[s] += y * gl;
                 accR[s] += y * gr;
             }
@@ -748,7 +839,9 @@ void um_render(um_t *u, float *L, float *R, int n)
             float dc = o - u->dcx[c] + 0.9995f * u->dcy[c];
             u->dcx[c] = o; u->dcy[c] = dc;
             float vol = u->ps[P_VOLUME] / 127.0f;
-            out[c] = tanh_f(dc * 0.6f * 1.3f) / 1.3f * vol * vol * 1.6f;
+            float a = dc * 0.3f, aa = fabsf(a);   /* (a safety limiter: clean to 0.55, then soft up to 0.8) */
+            if (aa > 0.55f) a = copysignf(0.55f + 0.25f * tanh_f((aa - 0.55f) * 4.0f), a);
+            out[c] = a * vol * vol * 1.6f;
         }
         L[i] = out[0];
         R[i] = out[1];

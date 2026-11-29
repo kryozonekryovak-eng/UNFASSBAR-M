@@ -13,18 +13,19 @@ static const char *const MODES[] = { "Classic", "Modern" };
 static const char *const SRCS[NMS] = { "Off", "LFO 1", "LFO 2", "VCF Env", "VCA Env", "Wave Env", "Free Env", "Velocity",
                                        "Keytrack", "Modwheel", "Aftertouch", "Pitchbend", "Breath" };
 static const char *const CTRLS[NMC] = { "Max", "Modwheel", "Aftertouch", "Velocity", "Breath", "Free Env", "LFO 2" };
-static const char *const LSHAPES[NLS] = { "Sine", "Triangle", "Pulse", "Saw", "Random", "S&H" };
+static const char *const LSHAPES[NLS] = { "Sine", "Triangle", "Pulse", "Random", "S&H" };
 static const char *const LCLOCKS[UM_NLCLK] = { "Off", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/4 T", "1/8 .", "1/8",
                                                "1/8 T", "1/16", "1/16 T", "1/32" };
 static const char *const FLOOPS[] = { "Off", "Loop", "Release loop" };
-static const char *const PLAYM[] = { "Poly", "Mono", "Unison" };
+static const char *const PLAYM[] = { "Poly", "Mono Retrig", "Mono Legato", "Unison" };
+static const char *const DFTYPES[] = { "Off", "Lowpass", "Bandpass", "Highpass" };
 static const char *const AMODES[] = { "Off", "Normal", "One shot", "Hold" };
 static const char *const ASYNCS[] = { "Internal", "Host" };
 static const char *const ACLOCKS[UM_NACLK] = { "1/1", "1/1 .", "1/1 T", "1/2", "1/2 .", "1/2 T", "1/4", "1/4 .", "1/4 T",
                                                "1/8", "1/8 .", "1/8 T", "1/16", "1/16 .", "1/16 T", "1/32", "1/32 .", "1/32 T" };
 static const char *APATS[UM_NPATTERN];
 static char apat_txt[UM_NPATTERN][12];
-static const char *const ADIRS[NAD] = { "Up", "Down", "Alt up", "Alt down", "Random", "Chord" };
+static const char *const ADIRS[NAD] = { "Up", "Down", "Alt up", "Alt down", "Move up", "Chord" };
 static const char *const VOICES[] = { "8", "16" };
 static const char *const QUAL[] = { "Eco 2x", "High 4x", "Ultra 8x" };
 static const char *POINTS[UM_NWENV];
@@ -93,7 +94,7 @@ static void build(void)
     INT(P_MIX_O2, "mix_osc2", "MIX OSC 2", "Osc 2", 0, 127, 0);
     INT(P_MIX_NOISE, "mix_noise", "MIX NOISE", "Noise", 0, 127, 0);
     INT(P_MIX_RING, "mix_ring", "MIX RING MOD", "Ring Mod", 0, 127, 0);
-    INT(P_CUTOFF, "vcf_cutoff", "VCF CUTOFF", "Cutoff", 0, 127, 100);
+    INT(P_CUTOFF, "vcf_cutoff", "VCF CUTOFF", "Cutoff", 0, 127, 110);
     INT(P_RES, "vcf_res", "VCF RESONANCE", "Resonance", 0, 127, 0);
     INT(P_F_ENVAMT, "vcf_envamt", "VCF ENV AMOUNT", "Env Amt", -64, 63, 0);
     INT(P_F_VELO, "vcf_velo", "VCF VELOCITY", "Velocity", -64, 63, 0);
@@ -101,6 +102,12 @@ static void build(void)
     CHO(P_F_MSRC, "vcf_msrc", "VCF MOD SOURCE", "Mod Src", SRCS, NMS, MS_OFF);
     CHO(P_F_MCTRL, "vcf_mctrl", "VCF MOD CONTROL", "Mod Ctrl", CTRLS, NMC, MC_MAX);
     INT(P_F_MAMT, "vcf_mamt", "VCF MOD AMOUNT", "Mod Amt", -64, 63, 0);
+    CHO(P_DF_TYPE, "dfilter_type", "DIGITAL FILTER TYPE", "Type", DFTYPES, 4, DF_OFF);
+    INT(P_DF_CUTOFF, "dfilter_cutoff", "DIGITAL FILTER CUTOFF", "D.Cutoff", 0, 127, 90);
+    INT(P_DF_RES, "dfilter_res", "DIGITAL FILTER RESONANCE", "D.Reso", 0, 127, 20);
+    CHO(P_DF_MSRC, "dfilter_msrc", "DIGITAL FILTER MOD SOURCE", "Mod Src", SRCS, NMS, MS_OFF);
+    INT(P_DF_MAMT, "dfilter_mamt", "DIGITAL FILTER MOD AMOUNT", "Mod Amt", -64, 63, 0);
+    INT(P_FE_DELAY, "vcfenv_delay", "VCF ENV DELAY", "Delay", 0, 127, 0);
     INT(P_FE_A, "vcfenv_a", "VCF ENV ATTACK", "Attack", 0, 127, 0);
     INT(P_FE_D, "vcfenv_d", "VCF ENV DECAY", "Decay", 0, 127, 60);
     INT(P_FE_S, "vcfenv_s", "VCF ENV SUSTAIN", "Sustain", 0, 127, 64);
@@ -141,8 +148,11 @@ static void build(void)
         snprintf(a, sizeof a, "lfo%d_clock", l + 1); snprintf(b, sizeof b, "LFO %d CLOCK", l + 1); CHO(P_LFO(l, 2), a, b, "Clock", LCLOCKS, UM_NLCLK, 0);
         snprintf(a, sizeof a, "lfo%d_delay", l + 1); snprintf(b, sizeof b, "LFO %d DELAY", l + 1); snprintf(d, sizeof d, "Delay");
         INT(P_LFO(l, 3), a, b, d, 0, 127, 0);
+        snprintf(a, sizeof a, "lfo%d_symm", l + 1); snprintf(b, sizeof b, "LFO %d SYMMETRY", l + 1); INT(P_LFO(l, 4), a, b, "Symm", -64, 63, 0);
+        snprintf(a, sizeof a, "lfo%d_humanize", l + 1); snprintf(b, sizeof b, "LFO %d HUMANIZE", l + 1); INT(P_LFO(l, 5), a, b, "Humanize", 0, 127, 0);
+        snprintf(a, sizeof a, "lfo%d_sync", l + 1); snprintf(b, sizeof b, "LFO %d SYNC", l + 1); CHO(P_LFO(l, 6), a, b, "Sync", OFFON, 2, 0);
     }
-    CHO(P_PLAYMODE, "play_mode", "PLAY MODE", "Play Mode", PLAYM, 3, PM_POLY);
+    CHO(P_PLAYMODE, "play_mode", "PLAY MODE", "Play Mode", PLAYM, 4, PM_POLY);
     INT(P_UNI_DETUNE, "unison_detune", "UNISON DETUNE", "Uni Detune", 0, 127, 24);
     CHO(P_AR_MODE, "arp_mode", "ARP MODE", "Mode", AMODES, 4, AM_OFF);
     CHO(P_AR_SYNC, "arp_sync", "ARP CLOCK SOURCE", "Clock Src", ASYNCS, 2, AS_HOST);
@@ -202,7 +212,8 @@ void um_value_text(int p, float v, char *out, int len)
         if (p == B + OP_BEND) { snprintf(out, (size_t)len, "%d semis", k); return; }
         if (p == B + OP_OCT || p == B + OP_SEMI) { snprintf(out, (size_t)len, "%+d", k); return; }
     }
-    if (p == P_FE_A || p == P_FE_D || p == P_FE_R || p == P_AE_A || p == P_AE_D || p == P_AE_R ||
+    if (p == P_FE_DELAY && k == 0) { snprintf(out, (size_t)len, "Off"); return; }
+    if (p == P_FE_DELAY || p == P_FE_A || p == P_FE_D || p == P_FE_R || p == P_AE_A || p == P_AE_D || p == P_AE_R ||
         (p >= P_WE_T1 && p < P_WE_T1 + UM_NWENV) || (p >= P_FR_T1 && p < P_FR_T1 + UM_NFENV)) { time_text((float)k, out, len); return; }
     if (p == P_L1_RATE || p == P_L2_RATE) {
         float hz = 0.02f * powf(2500.0f, (float)k / 127.0f);

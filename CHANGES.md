@@ -4,6 +4,16 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.0
+- The sound, closer to the original (after its manual and reviews): CLASSIC oscillators now run on the old fixed 240 kHz clock with 8-bit stepped waves (the grit in the bass), MODERN is band-limited to about 18.5 kHz.
+- The analogue filter on the hardware's scale: cutoff 50 is C6 (1046.5 Hz), self-oscillation starts at resonance 80 and tunes to the cutoff, the bass thins as the resonance rises, keytrack +63 follows the keys 1:1.
+- The mixer saturates the filter from oscillator level 75 upwards; the ASIC bug only wraps when both levels together go past the top.
+- New: the digital 12 dB filter (low / band / high pass) in front of the analogue one, with its own cutoff, resonance and modulation.
+- New: the VCF envelope has a DELAY (DADSR); the VCF envelope amount now adds velocity on top.
+- LFOs as on the hardware: sine, triangle, pulse, random, S&H with SYMMETRY, HUMANIZE and SYNC (off: each voice its own LFO, restarted per note).
+- PLAY now has POLY, MONO RETRIG, MONO LEGATO and UNISON; the arpeggiator's direction MOVE UP replaces random.
+- Projects and sounds from 0.1.x are converted when loaded and keep sounding the same.
+
 ## 0.1.1
 - New look: retro blue with a bold double white frame, thick white section frames and white name plates, a white band between the rows; the M stays red.
 - Photoreal knobs: solid bodies lit pixel by pixel - knurled black skirts, polished chamfers, turned aluminium caps with their bow-tie shine, a glossy red dial standing on each wavetable ring; no two alike.

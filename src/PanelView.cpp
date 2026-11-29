@@ -195,7 +195,7 @@ void PanelView::build()
         float y = 280.0f + (float)l * 200.0f;
         text(2180, y - 10, juce::String(l + 1), 26.0f, C_INK, 0, 1);
         knob([l] { return P_LFO(l, 0); }, "rate", 2290, y, KM);
-        knob([l] { return P_LFO(l, 1); }, "shape", 2450, y, KM, 6);
+        knob([l] { return P_LFO(l, 1); }, "shape", 2450, y, KM, 5);
     }
 
     /* ---------------------------------------------------------------- the mixer */

@@ -7,6 +7,9 @@
  * analogue VCA, four envelopes (VCF and VCA ADSR, the 8-point loopable WAVE envelope, the 4-point loopable FREE
  * envelope), two LFOs, glide and an arpeggiator with 16 patterns and a chord mode.
  *
+ * Classic runs as the old one did: a fixed 240 kHz clock reading the 8-bit wave sample by sample (what the DAC held
+ * between ticks is what comes out); Modern as the Microwave II did: band-limited waves for a 40 kHz rate.
+ *
  * The parameters are in the instrument's own units (0..127, -64..+63, semitones, 1..8 for a point); every one
  * has a fixed place on the panel or on a display page, the modulations included: there is no matrix, each
  * destination has its own SOURCE, CONTROL (a second source that scales it: the mod wheel, say) and AMOUNT.
@@ -44,15 +47,16 @@ enum {
     P_MIX_O1, P_MIX_O2, P_MIX_NOISE, P_MIX_RING,                /* MIX */
     P_CUTOFF, P_RES, P_F_ENVAMT, P_F_VELO, P_F_KEY,             /* VCF */
     P_F_MSRC, P_F_MCTRL, P_F_MAMT,
-    P_FE_A, P_FE_D, P_FE_S, P_FE_R,                             /* the VCF envelope */
+    P_DF_TYPE, P_DF_CUTOFF, P_DF_RES, P_DF_MSRC, P_DF_MAMT,     /* the digital filter (12 dB, before the analogue one) */
+    P_FE_DELAY, P_FE_A, P_FE_D, P_FE_S, P_FE_R,                 /* the VCF envelope (DADSR) */
     P_A_ENVAMT, P_A_VELO, P_PAN, P_PAN_MSRC, P_PAN_MAMT,        /* VCA */
     P_AE_A, P_AE_D, P_AE_S, P_AE_R,                             /* the VCA envelope */
     P_WE_T1, P_WE_L1 = P_WE_T1 + UM_NWENV,                      /* the WAVE envelope: 8 times, 8 levels */
     P_WE_KEYOFF = P_WE_L1 + UM_NWENV, P_WE_LOOPSTART, P_WE_LOOP,
     P_FR_T1, P_FR_L1 = P_FR_T1 + UM_NFENV,                      /* the FREE envelope: 4 times, 4 levels (bipolar) */
     P_FR_LOOP = P_FR_L1 + UM_NFENV,
-    P_L1_RATE, P_L1_SHAPE, P_L1_CLOCK, P_L1_DELAY,              /* LFO 1 */
-    P_L2_RATE, P_L2_SHAPE, P_L2_CLOCK, P_L2_DELAY,              /* LFO 2 */
+    P_L1_RATE, P_L1_SHAPE, P_L1_CLOCK, P_L1_DELAY, P_L1_SYMM, P_L1_HUMAN, P_L1_SYNC,   /* LFO 1 */
+    P_L2_RATE, P_L2_SHAPE, P_L2_CLOCK, P_L2_DELAY, P_L2_SYMM, P_L2_HUMAN, P_L2_SYNC,   /* LFO 2 */
     P_PLAYMODE, P_UNI_DETUNE,                                   /* poly, mono, unison */
     P_AR_MODE, P_AR_SYNC, P_AR_BPM, P_AR_CLOCK, P_AR_PATTERN, P_AR_DIR, P_AR_RANGE,   /* ARP */
     P_INSTRUMENT,                                               /* (from here: the instrument's, not the sound's) */
@@ -60,7 +64,7 @@ enum {
     UM_NPARAM
 };
 #define P_OSC(o, f) ((o) ? P_OSC2 + (f) : P_OSC1 + (f))
-#define P_LFO(l, f) ((l) ? P_L2_RATE + (f) : P_L1_RATE + (f))   /* f: 0 rate, 1 shape, 2 clock, 3 delay */
+#define P_LFO(l, f) ((l) ? P_L2_RATE + (f) : P_L1_RATE + (f))   /* f: 0 rate, 1 shape, 2 clock, 3 delay, 4 symmetry, 5 humanize, 6 sync */
 
 enum { PK_INT, PK_CHOICE };
 typedef struct {
@@ -82,15 +86,16 @@ enum { MODE_CLASSIC, MODE_MODERN };
 enum { MS_OFF, MS_LFO1, MS_LFO2, MS_VCFENV, MS_VCAENV, MS_WAVEENV, MS_FREEENV, MS_VELO, MS_KEY, MS_WHEEL, MS_ATOUCH,
        MS_BEND, MS_BREATH, NMS };
 enum { MC_MAX, MC_WHEEL, MC_ATOUCH, MC_VELO, MC_BREATH, MC_FREEENV, MC_LFO2, NMC };
-enum { LS_SINE, LS_TRI, LS_PULSE, LS_SAW, LS_RANDOM, LS_SH, NLS };
+enum { LS_SINE, LS_TRI, LS_PULSE, LS_RANDOM, LS_SH, NLS };
 #define UM_NLCLK 13                      /* LFO clock: Off, then 4 bars .. 1/32 */
 enum { FL_OFF, FL_LOOP, FL_RELLOOP };
-enum { PM_POLY, PM_MONO, PM_UNISON };
+enum { PM_POLY, PM_RETRIG, PM_LEGATO, PM_UNISON };
+enum { DF_OFF, DF_LP, DF_BP, DF_HP };
 enum { AM_OFF, AM_NORMAL, AM_ONESHOT, AM_HOLD };
 enum { AS_INTERNAL, AS_HOST };
 #define UM_NACLK 18                      /* 1/1 .. 1/32, straight, dotted, triplet */
 #define UM_NPATTERN 17                   /* Off (every step), 1 .. 16 */
-enum { AD_UP, AD_DOWN, AD_ALTUP, AD_ALTDOWN, AD_RANDOM, AD_CHORD, NAD };
+enum { AD_UP, AD_DOWN, AD_ALTUP, AD_ALTDOWN, AD_MOVEUP, AD_CHORD, NAD };
 enum { V_8, V_16 };
 enum { Q_ECO, Q_HIGH, Q_ULTRA, NQ };
 #define UM_MAXVOICES 16
