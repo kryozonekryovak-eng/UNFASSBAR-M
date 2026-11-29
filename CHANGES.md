@@ -4,9 +4,14 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.1
+- New look: retro blue with a bold double white frame, thick white section frames and white name plates, a white band between the rows; the M stays red.
+- Photoreal knobs: solid bodies lit pixel by pixel - knurled black skirts, polished chamfers, turned aluminium caps with their bow-tie shine, a glossy red dial standing on each wavetable ring; no two alike.
+- The fader page in the same style.
+- Fixed: the mode keys reached into the display, the display's encoders sat on the frame, the faders / panic labels crossed the frame line.
+
 ## 0.1.0
-- First version: a wavetable synth after a German desktop wavetable synth of 2021 (and the 1989 classic behind it), every section where it stands - in retro blue with bold white frames and name plates, the red M.
-- Photoreal knobs: solid bodies lit pixel by pixel - knurled black skirts, polished chamfers, turned aluminium caps with their bow-tie shine, a red dial on each wavetable ring; no two alike.
+- First version: a wavetable synth after a German desktop wavetable synth of 2021 (and the 1989 classic behind it), its blue metal top with every section where it stands.
 - Two wavetable oscillators with the double knob (black ring: the wavetable, red dial: the start wave), octave, semitone, detune, the wave envelope's depth; pitch and wave modulation with source, control and amount.
 - CLASSIC mode: 8-bit waves without anti-aliasing, the table stepped wave by wave, the ASIC bug (the sum overflowing); MODERN mode: band-limited and smooth, hard sync and ring modulation.
 - 96 own wavetables in twelve families (RESO, PULSE, SYNC, VOX, ORGAN, METAL, FM, PD, FOLD, DIGITAL, STACK, COMB), 61 waves each plus triangle, square and saw.
