@@ -1,0 +1,236 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
+/* The engine's tests: every factory sound played (a line, then a chord held), checked for silence, clipping, NaN
+ * and the CPU it takes; CLASSIC against MODERN (the old one's grit above the band, the new one's not); the ASIC bug;
+ * hard sync; the filter's self-oscillation; CC 74 around the cutoff; 16 voices; the arpeggiator. Demo sounds as
+ * WAVs in out/.     (cc -O2 -o demo demo.c ../dsp/[a-z]*.c -lm) && ./demo                                       */
+#include "../dsp/um.h"
+#include "../dsp/presets.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#if defined(__SSE__) || defined(__x86_64__)
+#include <xmmintrin.h>
+#endif
+
+#define SR 48000
+static int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+
+static void wav(const char *path, const float *l, const float *r, int n)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    int bytes = n * 4;
+    int32_t hdr[11] = { 0x46464952, 36 + bytes, 0x45564157, 0x20746d66, 16, 0x00020001, SR, SR * 4, 0x00100004, 0x61746164, bytes };
+    fwrite(hdr, 4, 11, f);
+    for (int i = 0; i < n; i++) {
+        int16_t s[2] = { (int16_t)lrintf(fmaxf(-1, fminf(1, l[i])) * 32767), (int16_t)lrintf(fmaxf(-1, fminf(1, r[i])) * 32767) };
+        fwrite(s, 2, 2, f);
+    }
+    fclose(f);
+}
+
+static void load(um_t *u, int preset)
+{
+    float v[UM_NPARAM];
+    um_preset_values(preset, v);
+    for (int i = 0; i < P_INSTRUMENT; i++) um_param(u, i, v[i]);
+}
+
+typedef struct { float peak, rms; int nan; } stats_t;
+static stats_t stats(const float *l, const float *r, int n)
+{
+    stats_t s = { 0, 0, 0 };
+    double acc = 0;
+    for (int i = 0; i < n; i++) {
+        if (!isfinite(l[i]) || !isfinite(r[i])) { s.nan = 1; continue; }
+        float a = fabsf(l[i]) > fabsf(r[i]) ? fabsf(l[i]) : fabsf(r[i]);
+        if (a > s.peak) s.peak = a;
+        acc += (double)l[i] * l[i] + (double)r[i] * r[i];
+    }
+    s.rms = (float)sqrt(acc / (2.0 * n));
+    return s;
+}
+
+/* render n samples in blocks of 256 */
+static void run(um_t *u, float *l, float *r, int n)
+{
+    for (int i = 0; i < n; i += 256) um_render(u, l + i, r + i, n - i < 256 ? n - i : 256);
+}
+
+/* the energy above f (Hz) against the whole, by a plain DFT over a window */
+static float above(const float *x, int n, float f)
+{
+    double hi = 0, all = 0;
+    for (int k = 1; k < n / 2; k += 3) {
+        double re = 0, im = 0;
+        for (int i = 0; i < n; i++) {
+            double w = 0.5 - 0.5 * cos(2 * M_PI * i / n);
+            re += x[i] * w * cos(2 * M_PI * k * i / n);
+            im += x[i] * w * sin(2 * M_PI * k * i / n);
+        }
+        double e = re * re + im * im;
+        all += e;
+        if ((float)k * SR / n > f) hi += e;
+    }
+    return all > 0 ? (float)(hi / all) : 0.0f;
+}
+
+int main(void)
+{
+#if defined(__SSE__) || defined(__x86_64__)
+    _mm_setcsr(_mm_getcsr() | 0x8040);
+#endif
+    clock_t t0 = clock();
+    um_tables_init();
+    printf("wavetables made in %.0f ms\n", (double)(clock() - t0) * 1000.0 / CLOCKS_PER_SEC);
+    const int N = SR * 4;
+    float *l = malloc(sizeof(float) * N), *r = malloc(sizeof(float) * N);
+    um_t *u = um_new(SR);
+
+    /* every factory sound */
+    double cpu_worst = 0;
+    for (int p = 0; p < UM_NPRESETS; p++) {
+        um_all_off(u);
+        load(u, p);
+        um_transport(u, 120, 0, 0);
+        clock_t c0 = clock();
+        int pos = 0;
+        const int line[4] = { 48, 55, 60, 64 };
+        for (int k = 0; k < 4; k++) { um_note_on(u, line[k], 0.8f); run(u, l + pos, r + pos, SR / 4); pos += SR / 4; um_note_off(u, line[k]); }
+        um_note_on(u, 48, 0.9f); um_note_on(u, 55, 0.8f); um_note_on(u, 60, 0.8f); um_note_on(u, 63, 0.8f);
+        run(u, l + pos, r + pos, SR * 2); pos += SR * 2;
+        um_note_off(u, 48); um_note_off(u, 55); um_note_off(u, 60); um_note_off(u, 63);
+        run(u, l + pos, r + pos, N - pos);
+        double secs = (double)(clock() - c0) / CLOCKS_PER_SEC;
+        double cpu = secs / 4.0 * 100.0;
+        if (cpu > cpu_worst) cpu_worst = cpu;
+        stats_t s = stats(l, r, SR * 3);
+        printf("  %2d %-16s peak %.2f  rms %.3f  cpu %.1f %%\n", p, UM_PRESETS[p].name, s.peak, s.rms, cpu);
+        CHECK(!s.nan, "%s: NaN", UM_PRESETS[p].name);
+        CHECK(s.rms > 0.01f, "%s: (almost) silent, rms %.4f", UM_PRESETS[p].name, s.rms);
+        CHECK(s.peak < 0.99f, "%s: clips, peak %.2f", UM_PRESETS[p].name, s.peak);
+        char path[96];
+        snprintf(path, sizeof path, "out/%02d-%s.wav", p, UM_PRESETS[p].name);
+        for (char *c = path + 4; *c; c++) if (*c == ' ') *c = '_';
+        wav(path, l, r, N);
+    }
+    printf("worst CPU (one core, 8 voices, High 4x): %.1f %%\n", cpu_worst);
+
+    /* CLASSIC against MODERN: a saw-like table played high - the classic's 8 bits and no anti-aliasing put energy
+       where the modern one has none (above the played note's top harmonic the modern is band-limited) */
+    {
+        float e[2];
+        for (int m = 0; m < 2; m++) {
+            um_all_off(u); load(u, 0);
+            um_param(u, P_OSCMODE, m); um_param(u, P_OSC(0, OP_WT), 80); um_param(u, P_OSC(0, OP_WAVE), 60);
+            um_param(u, P_CUTOFF, 127); um_param(u, P_F_KEY, 0);
+            um_note_on(u, 96, 1.0f);
+            run(u, l, r, 8192);
+            run(u, l, r, 4096);
+            /* (note 96: 2093 Hz; harmonics fall at multiples - the energy between 2nd and 3rd harmonic region and up
+               is what aliasing leaves; take everything above 18 kHz) */
+            e[m] = above(l, 4096, 18000.0f);
+        }
+        printf("energy above 18 kHz at C7: classic %.4f, modern %.4f\n", e[0], e[1]);
+        CHECK(e[1] < e[0], "MODERN is not cleaner than CLASSIC above the band");
+    }
+    /* the ASIC bug: both oscillators hot - with the bug the sum wraps (more energy up high) */
+    {
+        float e[2];
+        for (int b = 0; b < 2; b++) {
+            um_all_off(u); load(u, 0);
+            um_param(u, P_ASICBUG, b); um_param(u, P_MIX_O1, 127); um_param(u, P_MIX_O2, 127);
+            um_param(u, P_OSC(1, OP_WT), 0); um_param(u, P_OSC(1, OP_WAVE), 63); um_param(u, P_OSC(0, OP_WAVE), 63);
+            um_param(u, P_CUTOFF, 127);
+            um_note_on(u, 45, 1.0f);
+            run(u, l, r, 8192);
+            run(u, l, r, 4096);
+            e[b] = above(l, 4096, 4000.0f);
+        }
+        printf("ASIC bug: energy above 4 kHz off %.3f, on %.3f\n", e[0], e[1]);
+        CHECK(e[1] > e[0] * 1.2f, "the ASIC bug changes nothing");
+    }
+    /* hard sync (MODERN): the slave a fifth up, synced - its spectrum changes */
+    {
+        float e[2];
+        for (int s = 0; s < 2; s++) {
+            um_all_off(u); load(u, 0);
+            um_param(u, P_OSCMODE, MODE_MODERN); um_param(u, P_SYNC, s);
+            um_param(u, P_MIX_O1, 0); um_param(u, P_MIX_O2, 100); um_param(u, P_OSC(1, OP_SEMI), 7);
+            um_param(u, P_OSC(1, OP_WAVE), 61); um_param(u, P_CUTOFF, 127);
+            um_note_on(u, 48, 1.0f);
+            run(u, l, r, 8192); run(u, l, r, 4096);
+            e[s] = above(l, 4096, 2000.0f);
+        }
+        printf("sync: energy above 2 kHz off %.4f, on %.4f\n", e[0], e[1]);
+        CHECK(e[1] > e[0] * 2.0f, "hard sync does nothing");
+    }
+    /* the filter self-oscillates from about 80 */
+    {
+        um_all_off(u); load(u, 0);
+        um_param(u, P_MIX_O1, 0); um_param(u, P_RES, 110); um_param(u, P_CUTOFF, 70);
+        um_note_on(u, 60, 1.0f);
+        run(u, l, r, SR);
+        stats_t s = stats(l + SR / 2, r + SR / 2, SR / 2);
+        printf("self-oscillation (no oscillator, resonance 110): rms %.3f\n", s.rms);
+        CHECK(s.rms > 0.02f, "the filter does not self-oscillate");
+        um_all_off(u); um_param(u, P_RES, 40);
+        um_note_on(u, 60, 1.0f);
+        run(u, l, r, SR);
+        s = stats(l + SR / 2, r + SR / 2, SR / 2);
+        CHECK(s.rms < 0.005f, "the filter rings without an input at resonance 40 (rms %.4f)", s.rms);
+    }
+    /* CC 74: around the cutoff knob, not instead of it */
+    {
+        float e[3];
+        for (int k = 0; k < 3; k++) {
+            um_all_off(u); load(u, 0);
+            um_param(u, P_OSC(0, OP_WAVE), 63); um_param(u, P_CUTOFF, 60);
+            um_brightness(u, k * 0.5f);
+            um_note_on(u, 48, 1.0f);
+            run(u, l, r, 8192); run(u, l, r, 4096);
+            e[k] = above(l, 4096, 1500.0f);
+        }
+        um_brightness(u, 0.5f);
+        printf("CC 74 0 / 64 / 127: energy above 1.5 kHz %.4f / %.4f / %.4f\n", e[0], e[1], e[2]);
+        CHECK(e[0] < e[1] && e[1] < e[2], "CC 74 does not move the cutoff around the knob");
+        CHECK(um_get(u, P_CUTOFF) == 60, "CC 74 moved the knob itself");
+    }
+    /* 16 voices: 16 notes at once sound */
+    {
+        um_all_off(u); load(u, 1);
+        um_param(u, P_VOICES, V_16);
+        for (int k = 0; k < 16; k++) um_note_on(u, 40 + k * 2, 0.8f);
+        run(u, l, r, SR / 2);
+        CHECK(um_active(u) == 16, "16 voices: %d sounding", um_active(u));
+        um_param(u, P_VOICES, V_8);
+        um_all_off(u);
+        for (int k = 0; k < 12; k++) um_note_on(u, 40 + k * 2, 0.8f);
+        run(u, l, r, SR / 4);
+        CHECK(um_active(u) <= 8, "8 voices: %d sounding", um_active(u));
+    }
+    /* the arpeggiator: three keys, sixteenths at 120 BPM - about eight notes a second */
+    {
+        um_all_off(u); load(u, 0);
+        um_param(u, P_AR_MODE, AM_NORMAL); um_param(u, P_AR_SYNC, AS_INTERNAL); um_param(u, P_AR_BPM, 120); um_param(u, P_AR_CLOCK, 12);
+        um_param(u, P_AE_D, 30); um_param(u, P_AE_S, 0); um_param(u, P_AE_R, 10);
+        um_note_on(u, 60, 0.8f); um_note_on(u, 64, 0.8f); um_note_on(u, 67, 0.8f);
+        int steps = 0, last = -2;
+        for (int b = 0; b < SR / 256; b++) {
+            um_render(u, l, r, 256);
+            int s = um_arp_step(u);
+            if (s != last) { steps++; last = s; }
+        }
+        printf("arp: %d steps in a second\n", steps);
+        CHECK(steps >= 7 && steps <= 9, "the arp's sixteenths at 120 BPM: %d steps a second", steps);
+        um_param(u, P_AR_MODE, AM_OFF);
+    }
+    um_free(u);
+    free(l); free(r);
+    printf(fails ? "%d FAILED\n" : "all ok\n", fails);
+    return fails ? 1 : 0;
+}

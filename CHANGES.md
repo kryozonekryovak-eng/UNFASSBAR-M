@@ -1,0 +1,19 @@
+# UNFASSBAR M – changes
+
+The newest first. To release a new version: raise the number in VERSION and put its notes here under
+"## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
+downloads are built into it, and the website and the Discord post follow.
+
+## 0.1.0
+- First version: a wavetable synth after a German desktop wavetable synth of 2021 (and the 1989 classic behind it), its blue metal top with every section where it stands.
+- Two wavetable oscillators with the double knob (black ring: the wavetable, red dial: the start wave), octave, semitone, detune, the wave envelope's depth; pitch and wave modulation with source, control and amount.
+- CLASSIC mode: 8-bit waves without anti-aliasing, the table stepped wave by wave, the ASIC bug (the sum overflowing); MODERN mode: band-limited and smooth, hard sync and ring modulation.
+- 96 own wavetables in twelve families (RESO, PULSE, SYNC, VOX, ORGAN, METAL, FM, PD, FOLD, DIGITAL, STACK, COMB), 61 waves each plus triangle, square and saw.
+- Mixer (osc 1, osc 2, pink noise, ring mod) driving a 24 dB ladder low-pass with saturation; self-oscillation from about 80.
+- Four envelopes: VCF and VCA ADSR, the 8-point WAVE envelope with key-off point and loop, the 4-point FREE envelope (bipolar, loop and release loop).
+- Two LFOs (sine, triangle, pulse, saw, random, S&H; free or clocked to the host; delay), glide, poly / mono / unison, 8 or 16 voices.
+- Arpeggiator: normal, one shot, hold; 16 patterns; up, down, alt up, alt down, random and chord; 1-4 octaves; its own tempo or the host's.
+- The display: a graphic screen with the eight mode keys' pages, the wavetable with the wave playing right now, the envelopes, LFOs, filter curve and arp pattern; four encoders under it.
+- Section zoom (a click on a section's name), a fader page with every parameter (FADERS / PANEL), the window's size kept, STORE / COMPARE, right-click on any control for the DAW's menu (MIDI Learn), CC 74 around the cutoff.
+- 35 factory sounds: pads, keys, basses, leads, arps and FX.
+- VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.
