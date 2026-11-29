@@ -33,7 +33,14 @@ void scratch(juce::Graphics &g, juce::Point<float> a, float angle, float length,
 void chip(juce::Graphics &g, juce::Rectangle<float> r, int corner, juce::uint32 seed);
 /* a scratch in glass: only where it catches the light */
 void glassScratch(juce::Graphics &g, juce::Point<float> a, juce::Point<float> b, float bend, juce::uint32 seed);
-juce::Image knob(float diameter, juce::uint32 seed, float scale);       /* a black knob (its line drawn as it turns) */
+juce::Image knob(float diameter, juce::uint32 seed, float scale);
+/* a knob as a solid body, lit pixel by pixel (seen a little from the front: its side wall shows), its base centred
+   in a (d + KNOB3D_PAD) square image. type 0: black knurled body, brushed aluminium cap; 1: the wavetable knob's black ring
+   (flat top, the dial sits on it); 2: the red dial. Its pointer is drawn on top: knobLift() says how far up its top
+   (top = true) or its body's top shows. */
+juce::Image knob3d(float diameter, juce::uint32 seed, float scale, int type);
+float knobLift(float diameter, int type, bool top);
+constexpr float KNOB3D_PAD = 64.0f;       /* a black knob (its line drawn as it turns) */
 void powerButton(juce::Graphics &g, juce::Rectangle<float> r);
 void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, bool down, juce::uint32 seed);
 void vfdGlass(juce::Graphics &g, juce::Rectangle<float> r);

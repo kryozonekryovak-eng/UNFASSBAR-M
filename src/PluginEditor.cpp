@@ -101,7 +101,9 @@ Knob::Knob(Shell &s, std::function<int()> t, juce::String l, float d, int st)
 
 bool Knob::hitTest(int x, int y)
 {
-    float r = getLocalBounds().getCentre().toFloat().getDistanceFrom({ (float)x, (float)y });
+    auto ctr = getLocalBounds().getCentre().toFloat();
+    ctr.y -= style == 1 ? um_art::knobLift(diameter, 1, false) : style == 2 ? lift : 0.0f;   /* (where its top shows) */
+    float r = ctr.getDistanceFrom({ (float)x, (float)y });
     if (style == 1) return r < diameter * 0.5f + 6.0f && r > hole * 0.5f + 2.0f;
     return r < diameter * 0.5f + 8.0f;
 }
@@ -112,27 +114,34 @@ void Knob::paint(juce::Graphics &g)
     float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f;
     float a = (-0.75f + 1.5f * norm()) * PI;
     float sx = std::sin(a), syy = -std::cos(a);
-    if (style == 2) {
-        auto img = um_art::innerKnob(diameter, seed, sc);
-        float size = diameter + 20.0f;
-        g.drawImage(img, juce::Rectangle<float>(c - size * 0.5f, cy - size * 0.5f, size, size));
-        float T = diameter * 0.5f * 0.78f;
-        g.setColour(Colour(0x50000000));
-        g.drawLine(c + sx * T * 0.2f + 0.5f, cy + syy * T * 0.2f + 0.7f, c + sx * T * 0.95f + 0.5f, cy + syy * T * 0.95f + 0.7f, 3.2f);
-        g.setColour(Colour(0xfff6f3ee));
-        g.drawLine(c + sx * T * 0.2f, cy + syy * T * 0.2f, c + sx * T * 0.95f, cy + syy * T * 0.95f, 2.6f);
+    const int type = style;                  /* (0 the knob, 1 the ring, 2 the red dial) */
+    /* the red dial stands on the ring: its base where the ring's top shows */
+    const float base = style == 2 ? lift : 0.0f;
+    auto img = um_art::knob3d(diameter, seed, sc, type);
+    const float size = diameter + um_art::KNOB3D_PAD;
+    g.drawImage(img, juce::Rectangle<float>(c - size * 0.5f, cy - base - size * 0.5f, size, size));
+    const float R = diameter * 0.5f;
+    const float top = um_art::knobLift(diameter, type, true) + base, body = um_art::knobLift(diameter, type, false) + base;
+    if (style == 1) {
+        /* the ring: a white index on its top, by the edge */
+        float y0 = cy - body;
+        g.setColour(Colour(0x60000000)); g.drawLine(c + sx * R * 0.80f + 0.4f, y0 + syy * R * 0.80f + 0.6f, c + sx * R * 0.92f + 0.4f, y0 + syy * R * 0.92f + 0.6f, 4.0f);
+        g.setColour(Colour(0xfff4f2ec)); g.drawLine(c + sx * R * 0.80f, y0 + syy * R * 0.80f, c + sx * R * 0.92f, y0 + syy * R * 0.92f, 3.2f);
         return;
     }
-    auto img = um_art::knob(diameter, seed, sc);
-    float size = diameter + 30.0f;
-    g.drawImage(img, juce::Rectangle<float>(c - size * 0.5f, cy - size * 0.5f, size, size));
-    float T = diameter * 0.5f * 0.8f;
-    float r0 = style == 1 ? (hole * 0.5f + 4.0f) / T : 0.3f;
-    /* the line: white, a little worn */
-    g.setColour(Colour(0x60000000));
-    g.drawLine(c + sx * T * r0 + 0.6f, cy + syy * T * r0 + 0.8f, c + sx * T * 0.95f + 0.6f, cy + syy * T * 0.95f + 0.8f, 3.4f);
-    g.setColour(Colour(0xffeeece6));
-    g.drawLine(c + sx * T * r0, cy + syy * T * r0, c + sx * T * 0.95f, cy + syy * T * 0.95f, 2.8f);
+    if (style == 2) {
+        /* the dial: a white line on its top, printed (a little worn) */
+        float y0 = cy - top;
+        g.setColour(Colour(0x50000000)); g.drawLine(c + sx * R * 0.15f + 0.4f, y0 + syy * R * 0.15f + 0.6f, c + sx * R * 0.8f + 0.4f, y0 + syy * R * 0.8f + 0.6f, 3.4f);
+        g.setColour(Colour(0xfff4f1ea)); g.drawLine(c + sx * R * 0.15f, y0 + syy * R * 0.15f, c + sx * R * 0.8f, y0 + syy * R * 0.8f, 2.6f);
+        return;
+    }
+    /* the knob: its line engraved into the aluminium (a dark groove, its lower lip catching the lamp), a white index
+       on the black top by the edge */
+    const float T = R * 0.70f, y0 = cy - top, y1 = cy - body;
+    g.setColour(Colour(0x80ffffff)); g.drawLine(c + sx * T * 0.14f + 0.3f, y0 + syy * T * 0.14f + 0.7f, c + sx * T * 0.9f + 0.3f, y0 + syy * T * 0.9f + 0.7f, 2.2f);
+    g.setColour(Colour(0xff17181b)); g.drawLine(c + sx * T * 0.14f, y0 + syy * T * 0.14f, c + sx * T * 0.9f, y0 + syy * T * 0.9f, 2.2f);
+    g.setColour(Colour(0xffeeece6)); g.drawLine(c + sx * R * 0.79f, y1 + syy * R * 0.79f, c + sx * R * 0.9f, y1 + syy * R * 0.9f, 2.6f);
 }
 void Knob::mouseDown(const juce::MouseEvent &e)
 {
@@ -161,14 +170,17 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
 void Encoder::paint(juce::Graphics &g)
 {
     float sc = physScale(g);
-    auto img = um_art::knob(diameter, 0xE4C0u + (juce::uint32)(diameter * 10.0f) + (juce::uint32)getX(), sc);
-    float size = diameter + 30.0f;
+    auto img = um_art::knob3d(diameter, 0xE4C0u + (juce::uint32)(diameter * 10.0f) + (juce::uint32)getX(), sc, 0);
+    float size = diameter + um_art::KNOB3D_PAD;
     float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f;
     g.drawImage(img, juce::Rectangle<float>(c - size * 0.5f, cy - size * 0.5f, size, size));
-    float T = diameter * 0.5f * 0.8f;
-    float dx = std::sin(angle) * T * 0.64f, dy = -std::cos(angle) * T * 0.64f;
-    g.setColour(Colour(0xff050506)); g.fillEllipse(c + dx - 4.5f, cy + dy - 4.5f, 9.0f, 9.0f);
-    g.setColour(Colour(0x30ffffff)); g.drawEllipse(c + dx - 4.5f, cy + dy - 4.0f, 9.0f, 9.0f, 0.7f);
+    /* an encoder: a dimple in the cap instead of a line */
+    float T = diameter * 0.5f * 0.70f, y0 = cy - um_art::knobLift(diameter, 0, true);
+    float dx = std::sin(angle) * T * 0.6f, dy = -std::cos(angle) * T * 0.6f;
+    float rr = juce::jmax(3.5f, diameter * 0.07f);
+    juce::ColourGradient dim(Colour(0xff2c2e32), c + dx - rr * 0.6f, y0 + dy - rr * 0.6f, Colour(0xffd4d6d9), c + dx + rr * 0.7f, y0 + dy + rr * 0.7f, false);
+    g.setGradientFill(dim); g.fillEllipse(c + dx - rr, y0 + dy - rr, rr * 2, rr * 2);
+    g.setColour(Colour(0x50000000)); g.drawEllipse(c + dx - rr, y0 + dy - rr, rr * 2, rr * 2, 0.6f);
 }
 void Encoder::step(int d, bool fine) { angle += (float)d * 0.21f; repaint(); if (onStep) onStep(d, fine); }
 void Encoder::mouseDown(const juce::MouseEvent &e)

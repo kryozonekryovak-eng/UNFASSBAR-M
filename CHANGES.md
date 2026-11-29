@@ -4,6 +4,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.1
+- New look: retro blue with a bold double white frame, thick white section frames and white name plates, a white band between the rows; the M stays red.
+- Photoreal knobs: solid bodies lit pixel by pixel - knurled black skirts, polished chamfers, turned aluminium caps with their bow-tie shine, a glossy red dial standing on each wavetable ring; no two alike.
+- The fader page in the same style.
+- Fixed: the mode keys reached into the display (and their row now ends flush with its right edge), the display's encoders sat on the frame, the faders / panic labels crossed the frame line.
+
 ## 0.1.0
 - First version: a wavetable synth after a German desktop wavetable synth of 2021 (and the 1989 classic behind it), its blue metal top with every section where it stands.
 - Two wavetable oscillators with the double knob (black ring: the wavetable, red dial: the start wave), octave, semitone, detune, the wave envelope's depth; pitch and wave modulation with source, control and amount.

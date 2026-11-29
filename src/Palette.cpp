@@ -14,7 +14,7 @@ using juce::Colour;
 
 namespace {
 /* the same blue steel as the panel, a little darker (a second unit beside it), the same white print */
-const Colour C_COAT(0xff1d386f), C_INK(0xfff1f3f7), C_LED(0xffff3b22), C_LINE(0xc8e9edf5), C_SCR(0xffe9eef7);
+const Colour C_COAT(0xff27588f), C_INK(0xfff1f3f7), C_LED(0xffff3b22), C_LINE(0xc8e9edf5), C_SCR(0xffe9eef7);
 constexpr float FW = 58.0f, LW = 108.0f, SW = 150.0f;   /* a fader's column, an LED list's, a window's */
 constexpr float SIDE = 40.0f, UTOP = 10.0f, HEADH = 130.0f, BOTTOM = 26.0f;
 juce::uint32 hashOf(const juce::String &s, int x, int y) { return (juce::uint32)s.hashCode() * 2654435761u ^ (juce::uint32)(x * 73856093 ^ y * 19349663); }
@@ -297,25 +297,36 @@ void Palette::paint(juce::Graphics &g)
             if (k % 4 == 2) um_art::scratch(b, { bands[k].r.getX() + bands[k].r.getWidth() * (0.25f + 0.5f * rnd.nextFloat()), bands[k].r.getBottom() - 42.0f },
                                              -0.2f + 0.4f * rnd.nextFloat(), 18.0f + 30.0f * rnd.nextFloat(), 0.15f, 0.35f, (juce::uint32)(0x5C0u + k));
         }
-        /* the sections: thin white frames, their names */
+        /* the style of the panel: a double white frame round it all, the sections in thick white, their names on
+           white plates in the blue */
+        {
+            auto outer = juce::Rectangle<float>(14, 14, w - 28, h - 32);
+            b.setColour(Colour(0x40000000)); b.drawRoundedRectangle(outer.translated(0.8f, 1.2f), 14.0f, 6.0f);
+            b.setColour(C_INK); b.drawRoundedRectangle(outer, 14.0f, 6.0f);
+            b.setColour(C_INK.withAlpha(0.85f)); b.drawRoundedRectangle(outer.reduced(10.0f), 9.0f, 1.6f);
+        }
         for (auto &bd : bands) {
             auto r = bd.r.reduced(8.0f);
-            b.setColour(C_LINE); b.drawRoundedRectangle(r, 8.0f, 1.6f);
-            auto f = Fonts::get().heading(24.0f);
+            b.setColour(Colour(0x38000000)); b.drawRoundedRectangle(r.translated(0.8f, 1.2f), 10.0f, 3.5f);
+            b.setColour(C_INK); b.drawRoundedRectangle(r, 10.0f, 3.5f);
+            auto f = Fonts::get().heading(21.0f);
+            float tw = juce::GlyphArrangement::getStringWidth(f, bd.title);
+            auto plate = juce::Rectangle<float>(r.getX() + 14.0f, r.getY() - 14.0f, tw + 26.0f, 28.0f);
+            b.setColour(Colour(0x40000000)); b.fillRoundedRectangle(plate.translated(0.8f, 1.2f), 14.0f);
+            b.setColour(C_INK); b.fillRoundedRectangle(plate, 14.0f);
             b.setFont(f);
-            b.setColour(Colour(0x30000000)); b.drawSingleLineText(bd.title, (int)(r.getX() + 16.6f), (int)(r.getY() + 32.8f));
-            b.setColour(C_INK); b.drawSingleLineText(bd.title, (int)(r.getX() + 16), (int)(r.getY() + 32));
+            b.setColour(C_COAT.darker(0.3f)); b.drawSingleLineText(bd.title, (int)(plate.getX() + 13), (int)(plate.getCentreY() + 7.5f));
         }
         /* the head: the name, the display's bezel, PANEL */
         {
             auto r = head;
-            b.setColour(C_LINE); b.drawRoundedRectangle(r, 8.0f, 1.6f);
+            b.setColour(C_INK); b.drawRoundedRectangle(r, 8.0f, 3.5f);
             b.setFont(Fonts::get().heading(84.0f));
             b.setColour(Colour(0xffe8392a)); b.drawSingleLineText("M", (int)(r.getX() + 26), (int)(r.getCentreY() + 30));
             b.setFont(Fonts::get().heading(30.0f));
             b.setColour(C_INK); b.drawSingleLineText("U N F A S S B A R", (int)(r.getX() + 110), (int)(r.getCentreY() + 2));
             b.setFont(Fonts::get().print(18.0f));
-            b.setColour(Colour(0xffe8392a)); b.drawSingleLineText("f a d e r   p a g e", (int)(r.getX() + 112), (int)(r.getCentreY() + 32));
+            b.setColour(C_INK); b.drawSingleLineText("f a d e r   p a g e", (int)(r.getX() + 112), (int)(r.getCentreY() + 32));
             um_art::recess(b, display.getBounds().toFloat().expanded(9.0f, 8.0f), 6.0f, 5.0f);
             b.setColour(Colour(0xff030406)); b.fillRoundedRectangle(display.getBounds().toFloat().expanded(5.0f, 4.0f), 3.0f);
             auto pf = Fonts::get().print(18.0f);
