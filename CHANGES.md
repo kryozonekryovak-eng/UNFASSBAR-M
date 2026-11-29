@@ -5,7 +5,8 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the website and the Discord post follow.
 
 ## 0.1.0
-- First version: a wavetable synth after a German desktop wavetable synth of 2021 (and the 1989 classic behind it), its blue metal top with every section where it stands.
+- First version: a wavetable synth after a German desktop wavetable synth of 2021 (and the 1989 classic behind it), every section where it stands - in retro blue with bold white frames and name plates, the red M.
+- Photoreal knobs: solid bodies lit pixel by pixel - knurled black skirts, polished chamfers, turned aluminium caps with their bow-tie shine, a red dial on each wavetable ring; no two alike.
 - Two wavetable oscillators with the double knob (black ring: the wavetable, red dial: the start wave), octave, semitone, detune, the wave envelope's depth; pitch and wave modulation with source, control and amount.
 - CLASSIC mode: 8-bit waves without anti-aliasing, the table stepped wave by wave, the ASIC bug (the sum overflowing); MODERN mode: band-limited and smooth, hard sync and ring modulation.
 - 96 own wavetables in twelve families (RESO, PULSE, SYNC, VOX, ORGAN, METAL, FM, PD, FOLD, DIGITAL, STACK, COMB), 61 waves each plus triangle, square and saw.

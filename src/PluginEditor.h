@@ -78,7 +78,7 @@ public:
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     bool hitTest(int x, int y) override;
-    float diameter, hole = 0;
+    float diameter, hole = 0, lift = 0;   /* (lift: the red dial stands on the ring) */
     int style;
 private:
     float startV = 0;
@@ -155,6 +155,9 @@ public:
     void renderFaceNow(float scale);
     std::vector<szoom::Section> zoomSections() const;
     juce::Rectangle<float> sectionArea(const juce::String &name) const;
+    /* (for the layout test: every part's box as seen, the sections' frames) */
+    std::vector<std::pair<juce::String, juce::Rectangle<float>>> layoutBoxes() const;
+    std::vector<std::pair<juce::String, juce::Rectangle<float>>> sectionFrames() const;
     void tick();
     Display display;
     std::vector<Control *> controls;
@@ -299,7 +302,7 @@ public:
 
     Palette palette;                         /* (made before the panel: under it when a section is zoomed) */
     PanelView panel;
-    szoom::Driver zoom{ *this, panel, PanelView::W, PanelView::H, juce::Colour(0xffe8392a), juce::Colour(0xfff0f2f6), &panel.sharp };
+    szoom::Driver zoom{ *this, panel, PanelView::W, PanelView::H, juce::Colour(0xffe8392a), juce::Colour(0xff1d4a80), &panel.sharp };
     std::unique_ptr<juce::TextEditor> nameEntry;
 private:
     void timerCallback() override;

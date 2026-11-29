@@ -79,6 +79,35 @@ int main()
         check((int)proc.value(P_VOICES) == V_16, "a new sound keeps the 16 voices");
         check(proc.getName() == "UNFASSBAR M", "the plugin's name");
     }
+    {
+        /* the layout: no part lies on another, none crosses a section's frame or the panel's edge */
+        UmProcessor proc;
+        UmEditor ed(proc);
+        auto &pv = ed.getShell().panel;
+        auto boxes = pv.layoutBoxes();
+        auto frames = pv.sectionFrames();
+        int clashes = 0;
+        for (size_t i = 0; i < boxes.size(); i++)
+            for (size_t j = i + 1; j < boxes.size(); j++) {
+                auto a = boxes[i].second.reduced(1.0f), b = boxes[j].second.reduced(1.0f);
+                if (!a.intersects(b)) continue;
+                std::printf("      overlap: %s / %s\n", boxes[i].first.toRawUTF8(), boxes[j].first.toRawUTF8());
+                clashes++;
+            }
+        for (auto &bx : boxes) {
+            if (bx.first.startsWith("plate")) continue;
+            auto r = bx.second;
+            if (!juce::Rectangle<float>(0, 0, um_ui::PanelView::W, um_ui::PanelView::H).reduced(36.0f).contains(r)) {
+                std::printf("      at the panel's edge: %s\n", bx.first.toRawUTF8()); clashes++; continue;
+            }
+            for (auto &f : frames) {
+                /* inside a frame, or clear of it - never across its line */
+                auto in = f.second.reduced(3.0f), out = f.second.expanded(3.0f);
+                if (r.intersects(out) && !in.contains(r)) { std::printf("      across the frame of %s: %s\n", f.first.toRawUTF8(), bx.first.toRawUTF8()); clashes++; }
+            }
+        }
+        check(clashes == 0, "the layout: nothing on anything else, nothing across a frame");
+    }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }
