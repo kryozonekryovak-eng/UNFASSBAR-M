@@ -107,6 +107,13 @@ int main()
             }
         }
         check(clashes == 0, "the layout: nothing on anything else, nothing across a frame");
+        /* lines that belong together: the mode keys' row ends flush with the display's window */
+        float keysRight = 0, windowRight = 0;
+        for (auto &bx : boxes) {
+            if (bx.first.startsWith("key mode")) keysRight = juce::jmax(keysRight, bx.second.getRight());
+            if (bx.first == "display window") windowRight = bx.second.getRight();
+        }
+        check(std::abs(keysRight - windowRight) <= 1.5f, "the mode keys flush with the display's right edge");
     }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;

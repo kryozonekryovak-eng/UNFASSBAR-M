@@ -146,7 +146,9 @@ void PanelView::build()
         const char *names[8] = { "arp", "lfo", "env", "osc", "wave", "mix", "vcf", "vca" };
         const Sect ss[8] = { S_ARP, S_LFO, S_ENV, S_OSC, S_WAVE, S_MIX, S_VCF, S_VCA };
         for (int k = 0; k < 8; k++) {
-            float x = 520.0f + (float)k * 77.0f;
+            /* (the row flush with the display's window on the right: the last key's collar ends where the bezel does) */
+            const float right = 330.0f + 740.0f - Button::KW * 0.5f - 3.0f;
+            float x = right - (float)(7 - k) * 77.0f;
             Sect s = ss[k];
             auto *b = button(juce::String("mode ") + names[k], x, 220, {}, [&S, s] { S.openSect(s); }, [&S, s] { return S.sect == s ? 1.0f : 0.0f; });
             b->ledColour = Colour(0xfff4f6ff);
