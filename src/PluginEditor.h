@@ -149,6 +149,7 @@ private:
 class PanelView : public juce::Component
 {
 public:
+    std::unique_ptr<juce::Component> phone;   /* PHONE: the phone remote's QR code */
     explicit PanelView(Shell &s);
     ~PanelView() override;
     void paint(juce::Graphics &) override;

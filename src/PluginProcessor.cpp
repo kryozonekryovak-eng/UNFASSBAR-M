@@ -55,7 +55,40 @@ UmProcessor::UmProcessor()
     uiPalette.store(lastPalette());
     loadUserPresets();
     snapshotStored();
+    setupRemote();
 }
+
+/* the phone remote: the wavetables' start positions and envelope amounts, the filter, both envelopes, the mix,
+ * the arpeggiator, glide, ALL OFF and the programs (< >) */
+void UmProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    for (auto [id, label] : {std::pair{"wave1_start", "Wave 1 Start"}, {"wave1_envamt", "Wave 1 Env"}, {"wave1_wm_amt", "Wave 1 Mod"},
+                             {"wave2_start", "Wave 2 Start"}, {"wave2_envamt", "Wave 2 Env"}, {"wave2_wm_amt", "Wave 2 Mod"}})
+        remote.addParam(id, label, "WAVES");
+    for (auto [id, label] : {std::pair{"vcf_cutoff", "Cutoff"}, {"vcf_res", "Resonance"}, {"vcf_envamt", "Env Amount"}, {"vcf_key", "Keytrack"},
+                             {"dfilter_cutoff", "D-Filter"}, {"dfilter_res", "D-Filter Res"}})
+        remote.addParam(id, label, "FILTER");
+    for (auto [id, label] : {std::pair{"vcfenv_a", "F Attack"}, {"vcfenv_d", "F Decay"}, {"vcfenv_s", "F Sustain"}, {"vcfenv_r", "F Release"},
+                             {"vcaenv_a", "A Attack"}, {"vcaenv_d", "A Decay"}, {"vcaenv_s", "A Sustain"}, {"vcaenv_r", "A Release"}})
+        remote.addParam(id, label, "ENVELOPES");
+    for (auto [id, label] : {std::pair{"mix_osc1", "Osc 1"}, {"mix_osc2", "Osc 2"}, {"mix_noise", "Noise"}, {"mix_ring", "Ring"}, {"volume", "Volume"}})
+        remote.addParam(id, label, "MIX", K::fader);
+    remote.addParam("arp_mode", "Arp", "PERFORM", K::choice);
+    remote.addParam("arp_bpm", "Arp Tempo", "PERFORM");
+    remote.addParam("glide_rate", "Glide", "PERFORM");
+    remote.addParam("unison_detune", "Detune", "PERFORM");
+    remote.addParam("lfo1_rate", "LFO 1 Rate", "PERFORM");
+    remote.addAction("alloff", "All Off", "PERFORM", [this] { panicRequest = 1; }, K::pad);
+    remote.setPresetHooks([this](int d) {
+                              const int n = getNumPrograms();
+                              if (n > 0)
+                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                          },
+                          [this] { return getProgramName(program); });
+    remote.start();
+}
+
 
 static juce::File settingsFile()
 {

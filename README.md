@@ -51,6 +51,12 @@ Wie an der Hardware:
 
 ![Fader-Seite](docs/panel-faders.jpg)
 
+## Phone remote
+
+**PHONE** (in the header, left of the swtdr34mz plaque): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets both wavetables' start, envelope and modulation amounts, the analog and the digital filter, both envelopes, the mix as faders, the arpeggiator, glide, detune, LFO 1, ALL OFF and the programs (< >).
+Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
+private networks.
+
 ## Bauen
 
 ```

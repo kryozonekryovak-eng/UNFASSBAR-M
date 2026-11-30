@@ -32,6 +32,10 @@ PanelView::PanelView(Shell &s) : display(s), shell(s)
 {
     setSize((int)W, (int)H);
     build();
+    /* PHONE: the phone remote's QR code, in the header left of the swtdr34mz plaque */
+    phone = shell.proc.remote.makeButton(juce::Colour(0xffe2e8f2), juce::Colour(0xff17233a));
+    phone->setBounds(2200, 78, 116, 28);
+    addAndMakeVisible(*phone);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
 }
 PanelView::~PanelView()

@@ -16,7 +16,7 @@ else()
 endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 file(STRINGS ${R}/VERSION UM_VERSION LIMIT_COUNT 1)
-set(SRCS ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/PanelView.cpp ${R}/src/Palette.cpp ${R}/src/Art.cpp
+set(SRCS ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/PanelView.cpp ${R}/src/Palette.cpp ${R}/src/Art.cpp
     ${R}/dsp/um.c ${R}/dsp/params.c ${R}/dsp/presets.c ${R}/dsp/wavetables.c)
 juce_add_binary_data(UMRenderData SOURCES
     ${R}/fonts/Poppins-Medium.ttf ${R}/fonts/Poppins-Bold.ttf ${R}/fonts/BarlowCondensed-SemiBold.ttf
@@ -27,12 +27,12 @@ set(DEFS JucePlugin_Name="UNFASSBAR M" JucePlugin_VersionString="${UM_VERSION}" 
     JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XSHM=0 JUCE_USE_XRENDER=0 JUCE_USE_XCURSOR=0 JUCE_MODAL_LOOPS_PERMITTED=0)
 juce_add_console_app(um_render PRODUCT_NAME "um_render")
 target_sources(um_render PRIVATE render.cpp ${SRCS})
-target_include_directories(um_render PRIVATE ${R}/dsp ${R}/src)
+target_include_directories(um_render PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
 target_compile_definitions(um_render PRIVATE ${DEFS})
 target_link_libraries(um_render PRIVATE UMRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
 
 juce_add_console_app(um_ui_test PRODUCT_NAME "um_ui_test")
 target_sources(um_ui_test PRIVATE ui_test.cpp ${SRCS})
-target_include_directories(um_ui_test PRIVATE ${R}/dsp ${R}/src)
+target_include_directories(um_ui_test PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
 target_compile_definitions(um_ui_test PRIVATE ${DEFS})
 target_link_libraries(um_ui_test PRIVATE UMRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
