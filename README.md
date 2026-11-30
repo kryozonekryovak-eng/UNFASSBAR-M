@@ -42,6 +42,7 @@ Wie an der Hardware:
   WAVE 1–4 bzw. 5–8 (Zeiten / Pegel der Wave-Hüllkurve) oder FREE.
 - **Knöpfe:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick** auf Knopf, Encoder oder Taste:
   das Menü der DAW (MIDI Learn, Automation …). MIDI CC 74 verschiebt den Cutoff um die Knopfstellung herum.
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Section-Zoom:** Klick auf den Namen einer Sektion – sie wird so groß wie das Fenster erlaubt, scharf; X, ESC oder
   ein Klick daneben: zurück.
 - **FADERS:** tauscht das Panel gegen eine Fader-Seite mit allen Parametern auf einmal (gleich groß), PANEL zurück.
