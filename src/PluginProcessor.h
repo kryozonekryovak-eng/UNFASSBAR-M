@@ -9,6 +9,7 @@
 #include <atomic>
 #include "um.h"
 #include "presets.h"
+#include "SwtdRemote.h"
 
 class UmProcessor : public juce::AudioProcessor
 {
@@ -90,6 +91,13 @@ private:
     void handleMidi(const juce::MidiMessage &m);
     void sendParams(bool all);
     void snapshotStored();
+
+public:
+    /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
+    swtd::remote::Remote remote{"UNFASSBAR M", juce::Colour(0xffe8382f), this};
+
+private:
+    void setupRemote();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UmProcessor)
 };

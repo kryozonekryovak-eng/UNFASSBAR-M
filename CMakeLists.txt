@@ -66,10 +66,10 @@ juce_add_plugin(UnfassbarM
 set(UM_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(UMData SOURCES ${UM_DATA})
 
-set(UM_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Palette.cpp src/Art.cpp
+set(UM_SOURCES swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Palette.cpp src/Art.cpp
     dsp/um.c dsp/params.c dsp/presets.c dsp/wavetables.c)
 target_sources(UnfassbarM PRIVATE ${UM_SOURCES})
-target_include_directories(UnfassbarM PRIVATE dsp src)
+target_include_directories(UnfassbarM PRIVATE dsp src swtd-remote)
 
 target_compile_definitions(UnfassbarM PUBLIC
     JUCE_WEB_BROWSER=0
