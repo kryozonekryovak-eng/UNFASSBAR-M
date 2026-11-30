@@ -797,6 +797,14 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     setResizable(true, true);
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
+    addAndMakeVisible(help);
+    help.place(0.835f, 0.07f, 0.013f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        return f;
+    });
 }
 
 /* the window at the size kept for it */
@@ -820,6 +828,7 @@ UmEditor::~UmEditor() { UmProcessor::rememberUi(proc.uiScale.load(), proc.uiPale
 
 void UmEditor::resized()
 {
+    help.place(0.835f, 0.07f, 0.013f);
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
     if (ready) proc.uiScale.store(s);

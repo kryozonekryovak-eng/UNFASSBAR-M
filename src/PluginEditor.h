@@ -13,6 +13,7 @@
  * name: click it (a magnifier shows under the mouse), it comes up as large as the window allows, sharp; the X, ESC, a
  * click beside it or on its name again: back. FADERS swaps the panel for a fader page with every parameter at once. */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include <thread>
@@ -325,5 +326,8 @@ private:
     juce::SharedResourcePointer<um_ui::UiResources> resources;
     um_ui::Shell shell;
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "unfassbar-m", kTips };
+    swtd::HelpButton help { "unfassbar-m" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UmEditor)
 };
