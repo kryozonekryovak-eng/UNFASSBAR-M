@@ -159,7 +159,7 @@ static const um_set_t S_TOYBOX[] = {   /* a music box in 8 bits: the classic squ
 
 const um_preset_t UM_PRESETS[] = {
     { "INIT SOUND", "Init", S_INIT },
-    { "MICROWAVE PAD", "Pad", S_MWPAD },
+    { "WELLENSALAT PAD", "Pad", S_MWPAD },
     { "GLASS CHOIR", "Pad", S_GLASSCHOIR },
     { "DIGITAL DAWN", "Pad", S_DAWN },
     { "STACKED STRINGS", "Pad", S_STRINGS },
