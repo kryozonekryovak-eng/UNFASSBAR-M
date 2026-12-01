@@ -12,6 +12,9 @@
 #include <algorithm>
 #include <cstdlib>
 
+/* the panel's print, larger than set: readable on a 1080p screen (the window at ~67 %) */
+static constexpr float PANEL_PRINT = 1.45f;
+
 using namespace um_ui;
 using juce::Colour;
 
@@ -393,9 +396,22 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         }
     /* the print: white (and red) on the blue, a hair of shadow */
     for (auto &t : texts) {
-        auto font = t.font == 2 ? F.heading(t.size).withExtraKerningFactor(t.kern) : t.font == 1 ? F.heading(t.size) : F.print(t.size);
+        auto font = t.font == 2 ? F.heading(t.size).withExtraKerningFactor(t.kern) : t.font == 1 ? F.heading(t.size) : F.print(t.size * PANEL_PRINT);
         font = font.withExtraKerningFactor(t.kern);
         float w = juce::GlyphArrangement::getStringWidth(font, t.s);
+        if (t.just == 1 && t.font == 0) {
+            /* (a centred name no wider than the room to its neighbours on its line and to its section's frame:
+               squeezed a little, never into them) */
+            float room = 1.0e6f;
+            for (auto &o : texts)
+                if (&o != &t && o.just == 1 && std::abs(o.at.y - t.at.y) < 4.0f && std::abs(o.at.x - t.at.x) > 1.0f)
+                    room = std::min(room, std::abs(o.at.x - t.at.x) - 8.0f);
+            const juce::Rectangle<float> *in = nullptr;
+            for (auto &fr : frames)
+                if (fr.kind == 0 && fr.r.contains(t.at) && (in == nullptr || fr.r.getWidth() < in->getWidth())) in = &fr.r;
+            if (in != nullptr) room = std::min(room, 2.0f * std::min(t.at.x - in->getX(), in->getRight() - t.at.x) - 8.0f);
+            if (w > room && room > 10.0f) { font = font.withHorizontalScale(juce::jmax(0.65f, room / w)); w = juce::GlyphArrangement::getStringWidth(font, t.s); }
+        }
         float x = t.just == 1 ? t.at.x - w * 0.5f : t.just == 2 ? t.at.x - w : t.at.x;
         g.setFont(font);
         g.setColour(Colour(0x38000000));
@@ -479,7 +495,7 @@ std::vector<std::pair<juce::String, juce::Rectangle<float>>> PanelView::layoutBo
     }
     for (auto &f : frames) if (f.kind == 1) v.push_back({ "display window", f.r });
     for (auto &t : texts) {
-        auto font = t.font >= 1 ? F.heading(t.size) : F.print(t.size);
+        auto font = t.font >= 1 ? F.heading(t.size) : F.print(t.size * PANEL_PRINT);
         font = font.withExtraKerningFactor(t.kern);
         float w = juce::GlyphArrangement::getStringWidth(font, t.s);
         float x = t.just == 1 ? t.at.x - w * 0.5f : t.just == 2 ? t.at.x - w : t.at.x;
