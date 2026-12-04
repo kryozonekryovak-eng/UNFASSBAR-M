@@ -788,7 +788,7 @@ void Shell::encoderStep(int which, int d, bool fine)
     touched(p);
 }
 
-void Shell::timerCallback() { if (palette.isVisible()) palette.tick(); else panel.tick(); }
+void Shell::timerCallback() { if (int p = watch.poll(proc); p >= 0 && p < UM_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
