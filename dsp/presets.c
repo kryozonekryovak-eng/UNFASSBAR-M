@@ -156,6 +156,146 @@ static const um_set_t S_ZAP[] = {   /* an FM zap: the index and the pitch fallin
 static const um_set_t S_TOYBOX[] = {   /* a music box in 8 bits: the classic square, a high bell */
     W1(0, 62, 0), W2(40, 20, 0), { O1(OCT), 1 }, { O2(OCT), 2 }, { P_MIX_O1, 64 }, { P_MIX_O2, 40 }, { P_CUTOFF, 78 },
     AENV(0, 74, 0, 70), E };
+/* ================================================================
+   KRYOZONE FACTORY EXPANSION — 55 additional sounds
+   ================================================================ */
+
+/* PADS */
+#define KZPAD(a,b,c,d,e) \
+    MODERN, W1(a,b,0), W2(c,d,0), \
+    { O2(DETUNE),e }, { P_MIX_O1,76 }, { P_MIX_O2,68 }, \
+    { P_CUTOFF,64 }, { P_RES,20 }, \
+    FENV(70,80,80,70), AENV(70,70,120,80), VIB, E
+
+static const um_set_t S_KZ01[] = { KZPAD(72,8,73,16,7) };
+static const um_set_t S_KZ02[] = { KZPAD(74,12,75,20,9) };
+static const um_set_t S_KZ03[] = { KZPAD(80,42,81,48,12) };
+static const um_set_t S_KZ04[] = { KZPAD(56,8,58,16,6) };
+static const um_set_t S_KZ05[] = { KZPAD(24,4,26,12,8) };
+static const um_set_t S_KZ06[] = { KZPAD(88,12,90,20,5) };
+static const um_set_t S_KZ07[] = { KZPAD(64,20,66,28,10) };
+static const um_set_t S_KZ08[] = { KZPAD(40,18,42,26,8) };
+static const um_set_t S_KZ09[] = { KZPAD(48,8,50,16,6) };
+static const um_set_t S_KZ10[] = { KZPAD(32,12,34,20,5) };
+static const um_set_t S_KZ11[] = { KZPAD(76,8,78,16,9) };
+static const um_set_t S_KZ12[] = { KZPAD(82,20,84,28,11) };
+
+/* BASS */
+#define KZBASS(a,b,c,d,e) \
+    MODERN, W1(a,b,25), W2(c,d,15), \
+    { O1(OCT),-1 }, { O2(OCT),-1 }, { O2(DETUNE),e }, \
+    { P_MIX_O1,86 }, { P_MIX_O2,68 }, \
+    { P_CUTOFF,32 }, { P_RES,34 }, { P_F_ENVAMT,28 }, \
+    FENV(0,55,18,38), AENV(0,60,116,30), E
+
+static const um_set_t S_KZ13[] = { KZBASS(0,61,8,20,4) };
+static const um_set_t S_KZ14[] = { KZBASS(8,12,9,20,6) };
+static const um_set_t S_KZ15[] = { KZBASS(16,63,18,63,8) };
+static const um_set_t S_KZ16[] = { KZBASS(64,24,66,12,5) };
+static const um_set_t S_KZ17[] = { KZBASS(80,8,82,16,7) };
+static const um_set_t S_KZ18[] = { KZBASS(88,16,90,24,4) };
+static const um_set_t S_KZ19[] = { KZBASS(48,4,50,12,5) };
+static const um_set_t S_KZ20[] = { KZBASS(24,8,26,16,6) };
+static const um_set_t S_KZ21[] = { KZBASS(40,20,42,28,10) };
+static const um_set_t S_KZ22[] = { KZBASS(72,12,74,20,5) };
+
+/* LEADS */
+#define KZLEAD(a,b,c,d,e,f) \
+    MODERN, W1(a,b,0), W2(c,d,0), \
+    { O2(SEMI),e }, { O2(DETUNE),f }, \
+    { P_MIX_O1,78 }, { P_MIX_O2,66 }, \
+    { P_CUTOFF,70 }, { P_RES,22 }, \
+    FENV(0,65,70,48), AENV(4,65,116,45), \
+    VIB, { P_PLAYMODE,PM_LEGATO }, E
+
+static const um_set_t S_KZ23[] = { KZLEAD(0,63,16,63,12,4) };
+static const um_set_t S_KZ24[] = { KZLEAD(24,18,26,24,0,8) };
+static const um_set_t S_KZ25[] = { KZLEAD(40,20,44,28,7,10) };
+static const um_set_t S_KZ26[] = { KZLEAD(48,8,52,16,12,5) };
+static const um_set_t S_KZ27[] = { KZLEAD(64,24,66,32,0,7) };
+static const um_set_t S_KZ28[] = { KZLEAD(72,12,76,20,7,6) };
+static const um_set_t S_KZ29[] = { KZLEAD(80,40,82,48,0,12) };
+static const um_set_t S_KZ30[] = { KZLEAD(88,16,90,24,5,6) };
+static const um_set_t S_KZ31[] = { KZLEAD(8,12,10,20,0,5) };
+static const um_set_t S_KZ32[] = { KZLEAD(32,20,34,28,7,4) };
+static const um_set_t S_KZ33[] = { KZLEAD(56,8,58,16,12,8) };
+static const um_set_t S_KZ34[] = { KZLEAD(16,63,18,63,7,6) };
+
+/* KEYS, PLUCKS AND BELLS */
+#define KZKEY(a,b,c,d,e) \
+    MODERN, W1(a,b,35), W2(c,d,20), \
+    { O2(DETUNE),e }, { P_MIX_O1,80 }, { P_MIX_O2,48 }, \
+    { P_CUTOFF,80 }, WENV4(0,90,58,0,0,0,0,0), \
+    { P_WE_KEYOFF,2 }, AENV(0,78,0,65), E
+
+static const um_set_t S_KZ35[] = { KZKEY(48,8,49,16,4) };
+static const um_set_t S_KZ36[] = { KZKEY(40,24,44,32,9) };
+static const um_set_t S_KZ37[] = { KZKEY(32,12,34,20,5) };
+static const um_set_t S_KZ38[] = { KZKEY(24,8,28,16,6) };
+static const um_set_t S_KZ39[] = { KZKEY(80,48,82,56,8) };
+static const um_set_t S_KZ40[] = { KZKEY(56,16,58,24,5) };
+static const um_set_t S_KZ41[] = { KZKEY(72,8,74,16,7) };
+static const um_set_t S_KZ42[] = { KZKEY(8,12,12,20,4) };
+
+/* ARPEGGIOS AND SEQUENCES */
+#define KZARP(a,b,c,d) \
+    MODERN, W1(a,b,35), W2(c,d,20), \
+    { P_MIX_O1,82 }, { P_MIX_O2,58 }, \
+    { P_CUTOFF,52 }, { P_RES,30 }, \
+    WENV4(0,127,42,0,0,0,0,0), { P_WE_KEYOFF,1 }, \
+    AENV(0,58,0,45), ARP(AM_NORMAL,12,2,AD_UP,2), E
+
+static const um_set_t S_KZ43[] = { KZARP(72,8,74,16) };
+static const um_set_t S_KZ44[] = { KZARP(8,12,10,20) };
+static const um_set_t S_KZ45[] = { KZARP(16,63,18,63) };
+static const um_set_t S_KZ46[] = { KZARP(80,40,82,48) };
+static const um_set_t S_KZ47[] = { KZARP(56,8,58,16) };
+static const um_set_t S_KZ48[] = { KZARP(88,12,90,20) };
+static const um_set_t S_KZ49[] = { KZARP(24,8,26,16) };
+static const um_set_t S_KZ50[] = { KZARP(64,20,66,28) };
+
+/* FX AND DIGITAL TEXTURES */
+static const um_set_t S_KZ51[] = {
+    MODERN, W1(40,40,0), W2(48,50,0),
+    { P_MIX_O1,60 }, { P_MIX_O2,40 }, { P_MIX_RING,65 },
+    { P_CUTOFF,82 }, AENV(0,90,0,80), E
+};
+static const um_set_t S_KZ52[] = {
+    MODERN, W1(88,20,0), W2(90,36,0),
+    { O1(WM_SRC),MS_LFO1 }, { O1(WM_AMT),38 },
+    { O2(WM_SRC),MS_LFO2 }, { O2(WM_AMT),-30 },
+    { P_L1_RATE,24 }, { P_L2_RATE,18 },
+    { P_MIX_O1,76 }, { P_MIX_O2,60 },
+    AENV(70,80,110,90), E
+};
+static const um_set_t S_KZ53[] = {
+    MODERN, W1(64,40,-40), W2(72,20,0),
+    { O1(PM_SRC),MS_VCFENV }, { O1(PM_CTRL),MC_MAX },
+    { O1(PM_AMT),36 }, { P_MIX_O1,90 },
+    { P_MIX_O2,35 }, { P_CUTOFF,88 },
+    FENV(0,50,0,50), AENV(0,65,0,60), E
+};
+static const um_set_t S_KZ54[] = {
+    MODERN, W1(48,60,-50), W2(40,40,0),
+    { O1(PM_SRC),MS_WAVEENV }, { O1(PM_CTRL),MC_MAX },
+    { O1(PM_AMT),40 }, { P_MIX_O1,90 },
+    { P_MIX_O2,35 }, { P_CUTOFF,90 },
+    WENV4(0,127,35,0,0,0,0,0), { P_WE_KEYOFF,1 },
+    AENV(0,55,0,45), E
+};
+static const um_set_t S_KZ55[] = {
+    { P_MIX_O1,0 }, { P_MIX_O2,0 }, { P_MIX_NOISE,82 },
+    { P_CUTOFF,44 }, { P_RES,82 },
+    { P_F_MSRC,MS_LFO1 }, { P_F_MAMT,36 },
+    { P_L1_RATE,22 }, { P_L1_SHAPE,LS_RANDOM },
+    AENV(80,80,110,90), E
+};
+
+#undef KZPAD
+#undef KZBASS
+#undef KZLEAD
+#undef KZKEY
+#undef KZARP
 
 const um_preset_t UM_PRESETS[] = {
     { "INIT SOUND", "Init", S_INIT },
