@@ -18,16 +18,9 @@ static constexpr float PANEL_PRINT = 1.45f;
 using namespace um_ui;
 using juce::Colour;
 
-namespace {
-constexpr float PI = 3.14159265f;
-/* (a trial: the colours can come from the environment - UM_COAT, UM_INK, UM_RED as hex) */
-Colour envColour(const char *n, juce::uint32 d) { auto *e = std::getenv(n); return e ? Colour((juce::uint32)std::strtoul(e, nullptr, 16)) : Colour(d); }
-const Colour C_COAT = envColour("UM_COAT", 0xff2a5f9e), C_INK = envColour("UM_INK", 0xfff1f3f7), C_INK2 = C_INK.withAlpha(0.75f),
-             C_RED = envColour("UM_RED", 0xffe8392a), C_LINE = C_INK.withAlpha(0.78f);
-constexpr float KB = 92.0f, KM = 74.0f, KS = 62.0f;   /* the knobs: big, middle, small */
-juce::Image *coatImg = nullptr;
-float coatScale = 0;
-} // namespace
+/* UNFASSBAR M: burnt graphite metallic coat, white print, and warm orange accents. */
+const Colour C_COAT(0xff292a30), C_INK(0xfff1f3f7), C_INK2(C_INK.withAlpha(0.75f)),
+              C_RED(0xffff6a2a), C_LINE(C_INK.withAlpha(0.78f));
 
 void um_ui::releasePanelImages() { delete coatImg; coatImg = nullptr; coatScale = 0; }
 
