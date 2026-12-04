@@ -7,7 +7,7 @@
 name: build
 on:
   push:
-    branches: [main]
+    branches: [main, patch-11]
     tags: ['v*']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
