@@ -863,7 +863,7 @@ Image knob3d(float d, juce::uint32 seed, float scale, int type)
     if (it != cache().end()) return it->second;
     Rng rn(seed);
     const KGeo g = kgeo(d, type);
-    const float S = d + KNOB3D_PAD;
+    const float S = d + ::um_art::KNOB3D_PAD;;
     const int N = (int)std::ceil(S * scale);
     Image img(Image::ARGB, N, N, true);
     /* no two alike: the metal's tone, its brushing, the plastic's age, where the dust lies */
