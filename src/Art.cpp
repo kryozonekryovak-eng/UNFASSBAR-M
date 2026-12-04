@@ -787,8 +787,8 @@ void key(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 se
     {
         g.setColour(Colour(0x12ffffff));
         g.fillEllipse(top.reduced(top.getWidth() * 0.2f, top.getHeight() * 0.25f));
-    }
 
+    }
     if (rn.next() > 0.65f)
     {
         g.setColour(Colour(0x80d8d4cc));
@@ -798,9 +798,6 @@ void key(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 se
             0.9f, 0.7f);
     }
 }
-
-}
-
 
 /* ------------------------------------------------------------------------ knobs as solid bodies --- */
 namespace {
