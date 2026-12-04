@@ -1,3 +1,4 @@
+
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
 /* The factory sounds: each INIT with what it changes, in the instrument's own units. The wavetables by family:
@@ -26,139 +27,247 @@
 static const um_set_t S_INIT[] = { E };
 
 /* -------------------------------------------------------------------- PADS --- */
-static const um_set_t S_MWPAD[] = {   /* the classic: two stepped digital tables a hair apart, the wave envelope scanning slowly */
+static const um_set_t S_MWPAD[] = {
     W1(72, 4, 38), W2(73, 10, 30), { O2(DETUNE), 9 }, { P_MIX_O1, 78 }, { P_MIX_O2, 70 }, { P_CUTOFF, 62 }, { P_RES, 18 },
-    { P_F_ENVAMT, 10 }, FENV(70, 80, 70, 70), AENV(64, 70, 120, 76), WENV4(90, 127, 90, 60, 100, 100, 80, 80), WREL(90, 30), VIB, E };
-static const um_set_t S_GLASSCHOIR[] = {   /* vowels, the wave envelope looping between two of them */
+    { P_F_ENVAMT, 10 }, FENV(70, 80, 70, 70), AENV(64, 70, 120, 76), WENV4(90, 127, 90, 60, 100, 100, 80, 80), WREL(90, 30), VIB, E
+};
+static const um_set_t S_GLASSCHOIR[] = {
     MODERN, W1(26, 0, 50), W2(28, 6, 44), { O2(OCT), 1 }, { O2(DETUNE), 6 }, { P_MIX_O1, 80 }, { P_MIX_O2, 56 }, { P_CUTOFF, 74 },
     FENV(60, 70, 90, 70), AENV(60, 60, 116, 80), WENV4(80, 127, 86, 40, 86, 110, 86, 40), { P_WE_KEYOFF, 3 }, { P_WE_LOOPSTART, 1 },
-    { P_WE_LOOP, 1 }, WREL(80, 0), VIB, E };
-static const um_set_t S_DAWN[] = {   /* a table that steps (DIGITAL 5), LFO 2 walking it */
+    { P_WE_LOOP, 1 }, WREL(80, 0), VIB, E
+};
+static const um_set_t S_DAWN[] = {
     W1(76, 20, 0), W2(77, 12, 0), { O2(DETUNE), 12 }, { P_MIX_O1, 76 }, { P_MIX_O2, 66 }, { O1(WM_SRC), MS_LFO2 }, { O1(WM_AMT), 22 },
     { O2(WM_SRC), MS_LFO2 }, { O2(WM_AMT), -18 }, { P_L2_RATE, 30 }, { P_L2_SHAPE, LS_TRI }, { P_CUTOFF, 66 }, { P_RES, 24 },
-    AENV(58, 70, 118, 74), FENV(60, 70, 80, 70), { P_F_ENVAMT, 8 }, VIB, E };
-static const um_set_t S_STRINGS[] = {   /* harmonics stacking, a slow filter swell */
+    AENV(58, 70, 118, 74), FENV(60, 70, 80, 70), { P_F_ENVAMT, 8 }, VIB, E
+};
+static const um_set_t S_STRINGS[] = {
     MODERN, W1(80, 46, 0), W2(80, 52, 0), { O2(DETUNE), -10 }, { O1(DETUNE), 6 }, { P_MIX_O1, 74 }, { P_MIX_O2, 74 }, { P_CUTOFF, 40 },
-    { P_F_ENVAMT, 22 }, FENV(70, 80, 60, 70), AENV(66, 60, 120, 74), { O1(WM_SRC), MS_LFO1 }, { O1(WM_AMT), 6 }, { P_L1_RATE, 54 }, VIB, E };
-static const um_set_t S_FROZENCOMB[] = {   /* notches drifting through a saw, the free envelope looping */
+    { P_F_ENVAMT, 22 }, FENV(70, 80, 60, 70), AENV(66, 60, 120, 74), { O1(WM_SRC), MS_LFO1 }, { O1(WM_AMT), 6 }, { P_L1_RATE, 54 }, VIB, E
+};
+static const um_set_t S_FROZENCOMB[] = {
     MODERN, W1(88, 10, 0), W2(90, 30, 0), { O2(OCT), -1 }, { O2(DETUNE), 4 }, { P_MIX_O1, 76 }, { P_MIX_O2, 60 },
     { O1(WM_SRC), MS_FREEENV }, { O1(WM_AMT), 40 }, { O2(WM_SRC), MS_FREEENV }, { O2(WM_AMT), -36 },
-    FREE(90, 63, 96, -40, 90, 50, 80, 0), { P_FR_LOOP, FL_LOOP }, { P_CUTOFF, 70 }, AENV(74, 70, 118, 84), E };
-static const um_set_t S_DRIFT[] = {   /* partials sliding up and down, very slowly */
+    FREE(90, 63, 96, -40, 90, 50, 80, 0), { P_FR_LOOP, FL_LOOP }, { P_CUTOFF, 70 }, AENV(74, 70, 118, 84), E
+};
+static const um_set_t S_DRIFT[] = {
     MODERN, W1(42, 0, 0), W2(46, 20, 0), { O2(DETUNE), 7 }, { P_MIX_O1, 70 }, { P_MIX_O2, 58 }, { O1(WM_SRC), MS_LFO2 }, { O1(WM_AMT), 40 },
     { O2(WM_SRC), MS_LFO1 }, { O2(WM_AMT), 30 }, { P_L1_RATE, 18 }, { P_L2_RATE, 12 }, { P_L1_SHAPE, LS_RANDOM }, { P_CUTOFF, 68 },
-    AENV(80, 70, 120, 88), E };
-static const um_set_t S_SLOWSCAN[] = {   /* the wave envelope crossing a whole PD table and back */
+    AENV(80, 70, 120, 88), E
+};
+static const um_set_t S_SLOWSCAN[] = {
     W1(58, 0, 60), W2(61, 0, 58), { O2(DETUNE), 10 }, { P_MIX_O1, 72 }, { P_MIX_O2, 64 }, { P_CUTOFF, 64 }, { P_RES, 20 },
     WENV4(108, 127, 108, 0, 108, 127, 108, 0), { P_WE_KEYOFF, 3 }, { P_WE_LOOPSTART, 0 }, { P_WE_LOOP, 1 }, WREL(90, 0),
-    AENV(70, 70, 120, 82), E };
+    AENV(70, 70, 120, 82), E
+};
 
 /* -------------------------------------------------------------------- KEYS --- */
-static const um_set_t S_WAVEPIANO[] = {   /* FM: bright at the strike, the wave envelope closing it */
+static const um_set_t S_WAVEPIANO[] = {
     MODERN, W1(48, 0, 50), W2(49, 0, 30), { O2(DETUNE), 3 }, { P_MIX_O1, 80 }, { P_MIX_O2, 40 }, { O1(ENVVELO), 40 },
-    WENV4(0, 70, 66, 10, 80, 0, 0, 0), { P_WE_KEYOFF, 2 }, WREL(40, 0), { P_CUTOFF, 78 }, AENV(0, 82, 0, 62), { P_A_VELO, 40 }, E };
-static const um_set_t S_ORGAN[] = {   /* drawbars, the old way */
+    WENV4(0, 70, 66, 10, 80, 0, 0, 0), { P_WE_KEYOFF, 2 }, WREL(40, 0), { P_CUTOFF, 78 }, AENV(0, 82, 0, 62), { P_A_VELO, 40 }, E
+};
+static const um_set_t S_ORGAN[] = {
     W1(32, 10, 0), W2(33, 30, 0), { O2(OCT), 1 }, { P_MIX_O1, 76 }, { P_MIX_O2, 48 }, { P_CUTOFF, 90 }, AENV(0, 60, 127, 18),
-    { P_A_VELO, 0 }, { O1(PM_SRC), MS_LFO1 }, { O1(PM_CTRL), MC_WHEEL }, { O1(PM_AMT), 14 }, { P_L1_RATE, 84 }, E };
-static const um_set_t S_EPIANO[] = {   /* a tine: FM with a fast decaying index */
+    { P_A_VELO, 0 }, { O1(PM_SRC), MS_LFO1 }, { O1(PM_CTRL), MC_WHEEL }, { O1(PM_AMT), 14 }, { P_L1_RATE, 84 }, E
+};
+static const um_set_t S_EPIANO[] = {
     MODERN, W1(49, 0, 40), W2(51, 0, 20), { O2(SEMI), 0 }, { O2(DETUNE), 4 }, { P_MIX_O1, 80 }, { P_MIX_O2, 30 }, { O1(ENVVELO), 50 },
     WENV4(0, 60, 54, 6, 60, 0, 0, 0), { P_WE_KEYOFF, 2 }, WREL(40, 0), { P_CUTOFF, 82 }, AENV(0, 86, 0, 60), { P_A_VELO, 40 },
-    { P_PAN_MSRC, MS_LFO1 }, { P_PAN_MAMT, 24 }, { P_L1_RATE, 70 }, E };
-static const um_set_t S_BELLS[] = {   /* clustered partials, a long ring */
+    { P_PAN_MSRC, MS_LFO1 }, { P_PAN_MAMT, 24 }, { P_L1_RATE, 70 }, E
+};
+static const um_set_t S_BELLS[] = {
     MODERN, W1(40, 30, -20), W2(44, 50, 0), { O2(OCT), 1 }, { O2(DETUNE), 9 }, { P_MIX_O1, 72 }, { P_MIX_O2, 50 },
-    WENV4(0, 127, 80, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, WREL(60, 0), { P_CUTOFF, 86 }, AENV(0, 96, 0, 92), E };
-static const um_set_t S_HARPSI[] = {   /* 8-bit pulses, plucked */
+    WENV4(0, 127, 80, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, WREL(60, 0), { P_CUTOFF, 86 }, AENV(0, 96, 0, 92), E
+};
+static const um_set_t S_HARPSI[] = {
     W1(9, 10, 26), W2(14, 0, 0), { O2(OCT), 1 }, { P_MIX_O1, 76 }, { P_MIX_O2, 44 }, WENV4(0, 127, 50, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 },
-    { P_CUTOFF, 54 }, { P_F_ENVAMT, 30 }, { P_F_KEY, 40 }, FENV(0, 58, 10, 50), AENV(0, 70, 0, 56), E };
+    { P_CUTOFF, 54 }, { P_F_ENVAMT, 30 }, { P_F_KEY, 40 }, FENV(0, 58, 10, 50), AENV(0, 70, 0, 56), E
+};
 
 /* -------------------------------------------------------------------- BASS --- */
-static const um_set_t S_RESOBASS[] = {   /* the RESO table's peak sweeping down with the note, the ladder behind it */
+static const um_set_t S_RESOBASS[] = {
     W1(1, 8, 44), W2(0, 4, 30), { O2(OCT), -1 }, { O1(OCT), -1 }, { O2(DETUNE), 5 }, { P_MIX_O1, 84 }, { P_MIX_O2, 74 },
     WENV4(0, 127, 44, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, WREL(20, 0), { P_CUTOFF, 18 }, { P_RES, 46 }, { P_F_ENVAMT, 34 },
-    FENV(0, 56, 20, 40), AENV(0, 64, 110, 30), E };
-static const um_set_t S_SYNCBASS[] = {   /* hard sync (MODERN), the slave's pitch on the VCF envelope */
+    FENV(0, 56, 20, 40), AENV(0, 64, 110, 30), E
+};
+static const um_set_t S_SYNCBASS[] = {
     MODERN, { P_SYNC, 1 }, W1(0, 63, 0), W2(16, 63, 0), { O1(OCT), -1 }, { O2(OCT), -1 }, { O2(SEMI), 7 },
     { O2(PM_SRC), MS_VCFENV }, { O2(PM_CTRL), MC_MAX }, { O2(PM_AMT), 34 }, { P_MIX_O1, 30 }, { P_MIX_O2, 86 },
-    { P_CUTOFF, 30 }, { P_RES, 28 }, { P_F_ENVAMT, 30 }, FENV(0, 58, 14, 40), AENV(0, 60, 116, 30), E };
-static const um_set_t S_FOLDBASS[] = {   /* a wavefolder closing as the note dies */
+    { P_CUTOFF, 30 }, { P_RES, 28 }, { P_F_ENVAMT, 30 }, FENV(0, 58, 14, 40), AENV(0, 60, 116, 30), E
+};
+static const um_set_t S_FOLDBASS[] = {
     MODERN, W1(64, 30, 30), W2(64, 0, 0), { O1(OCT), -1 }, { O2(OCT), -2 }, { P_MIX_O1, 80 }, { P_MIX_O2, 60 },
     WENV4(0, 127, 52, 10, 0, 10, 0, 10), { P_WE_KEYOFF, 2 }, WREL(30, 0), { P_CUTOFF, 48 }, { P_RES, 20 }, { P_F_ENVAMT, 14 },
-    FENV(0, 60, 40, 40), AENV(0, 60, 116, 30), E };
-static const um_set_t S_SUBWAVE[] = {   /* a round sub under a touch of a stacked wave */
+    FENV(0, 60, 40, 40), AENV(0, 60, 116, 30), E
+};
+static const um_set_t S_SUBWAVE[] = {
     MODERN, W1(80, 6, 0), W2(80, 0, 0), { O1(OCT), -1 }, { O2(OCT), -2 }, { P_MIX_O1, 64 }, { P_MIX_O2, 86 }, { P_CUTOFF, 36 },
-    { P_F_ENVAMT, 18 }, FENV(0, 60, 30, 40), AENV(0, 60, 120, 28), { P_GLIDE, 1 }, { P_GLIDE_RATE, 30 }, { P_PLAYMODE, PM_LEGATO }, E };
-static const um_set_t S_ASICGROWL[] = {   /* CLASSIC with the ASIC bug: both oscillators hot, the sum wrapping */
+    { P_F_ENVAMT, 18 }, FENV(0, 60, 30, 40), AENV(0, 60, 120, 28), { P_GLIDE, 1 }, { P_GLIDE_RATE, 30 }, { P_PLAYMODE, PM_LEGATO }, E
+};
+static const um_set_t S_ASICGROWL[] = {
     { P_ASICBUG, 1 }, W1(2, 20, 24), W2(18, 10, 20), { O1(OCT), -1 }, { O2(OCT), -1 }, { O2(DETUNE), 14 }, { P_MIX_O1, 110 },
     { P_MIX_O2, 104 }, WENV4(0, 127, 60, 20, 0, 20, 0, 20), { P_WE_KEYOFF, 2 }, WREL(30, 0), { P_CUTOFF, 40 }, { P_RES, 30 },
-    { P_F_ENVAMT, 20 }, FENV(0, 60, 40, 40), AENV(0, 60, 116, 30), { P_PLAYMODE, PM_LEGATO }, E };
-static const um_set_t S_ACIDTABLE[] = {   /* a resonant pulse table, the arp's sixteenths, glide in between */
+    { P_F_ENVAMT, 20 }, FENV(0, 60, 40, 40), AENV(0, 60, 116, 30), { P_PLAYMODE, PM_LEGATO }, E
+};
+static const um_set_t S_ACIDTABLE[] = {
     W1(13, 6, 20), { O1(OCT), -1 }, { P_MIX_O1, 90 }, WENV4(0, 127, 40, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, { P_CUTOFF, 12 },
     { P_RES, 88 }, { P_F_ENVAMT, 40 }, { P_F_VELO, 30 }, FENV(0, 50, 4, 40), AENV(0, 60, 127, 26), { P_PLAYMODE, PM_LEGATO },
-    { P_GLIDE, 1 }, { P_GLIDE_RATE, 34 }, E };
+    { P_GLIDE, 1 }, { P_GLIDE_RATE, 34 }, E
+};
 
 /* -------------------------------------------------------------------- LEADS --- */
-static const um_set_t S_SYNCLEAD[] = {   /* the slave swept by the free envelope, vibrato on the wheel */
+static const um_set_t S_SYNCLEAD[] = {
     MODERN, { P_SYNC, 1 }, W1(0, 63, 0), W2(0, 63, 0), { O2(SEMI), 12 }, { O2(PM_SRC), MS_FREEENV }, { O2(PM_CTRL), MC_MAX },
     { O2(PM_AMT), 40 }, FREE(30, 63, 70, 20, 80, 10, 60, 0), { P_MIX_O1, 40 }, { P_MIX_O2, 84 }, { P_CUTOFF, 70 }, { P_RES, 14 },
     AENV(4, 70, 116, 44), { O1(PM_SRC), MS_LFO1 }, { O1(PM_CTRL), MC_WHEEL }, { O1(PM_AMT), 12 }, { P_PLAYMODE, PM_LEGATO },
-    { P_GLIDE, 1 }, { P_GLIDE_RATE, 24 }, E };
-static const um_set_t S_VOXLEAD[] = {   /* a voice: LFO 1 on the vowel, delayed */
+    { P_GLIDE, 1 }, { P_GLIDE_RATE, 24 }, E
+};
+static const um_set_t S_VOXLEAD[] = {
     MODERN, W1(25, 20, 0), W2(25, 26, 0), { O2(DETUNE), 8 }, { P_MIX_O1, 80 }, { P_MIX_O2, 64 }, { O1(WM_SRC), MS_LFO1 },
     { O1(WM_AMT), 16 }, { O2(WM_SRC), MS_LFO1 }, { O2(WM_AMT), 16 }, { P_L1_RATE, 66 }, { P_L1_DELAY, 70 }, { P_CUTOFF, 74 },
-    AENV(10, 70, 116, 50), VIB, { P_PLAYMODE, PM_LEGATO }, { P_GLIDE, 1 }, { P_GLIDE_RATE, 30 }, E };
-static const um_set_t S_RINGLEAD[] = {   /* ring modulation (MODERN): metal on a lead */
+    AENV(10, 70, 116, 50), VIB, { P_PLAYMODE, PM_LEGATO }, { P_GLIDE, 1 }, { P_GLIDE_RATE, 30 }, E
+};
+static const um_set_t S_RINGLEAD[] = {
     MODERN, W1(0, 63, 0), W2(48, 20, 0), { O2(SEMI), 7 }, { O2(DETUNE), 3 }, { P_MIX_O1, 66 }, { P_MIX_O2, 20 }, { P_MIX_RING, 74 },
-    { P_CUTOFF, 68 }, { P_RES, 20 }, { P_F_ENVAMT, 10 }, FENV(0, 70, 60, 50), AENV(2, 70, 112, 46), VIB, { P_PLAYMODE, PM_LEGATO }, E };
-static const um_set_t S_MONOGLIDE[] = {   /* unison: every voice on the note, spread */
+    { P_CUTOFF, 68 }, { P_RES, 20 }, { P_F_ENVAMT, 10 }, FENV(0, 70, 60, 50), AENV(2, 70, 112, 46), VIB, { P_PLAYMODE, PM_LEGATO }, E
+};
+static const um_set_t S_MONOGLIDE[] = {
     W1(80, 40, 0), W2(80, 44, 0), { O2(DETUNE), 6 }, { P_MIX_O1, 70 }, { P_MIX_O2, 70 }, { P_CUTOFF, 52 }, { P_RES, 24 },
     { P_F_ENVAMT, 20 }, FENV(0, 70, 60, 50), AENV(0, 70, 120, 44), { P_PLAYMODE, PM_UNISON }, { P_UNI_DETUNE, 30 },
-    { P_GLIDE, 1 }, { P_GLIDE_RATE, 40 }, VIB, E };
-static const um_set_t S_SCREAM[] = {   /* 8-bit, the ASIC bug on a lead */
+    { P_GLIDE, 1 }, { P_GLIDE_RATE, 40 }, VIB, E
+};
+static const um_set_t S_SCREAM[] = {
     { P_ASICBUG, 1 }, W1(20, 30, 20), W2(10, 20, 0), { O2(SEMI), 12 }, { P_MIX_O1, 104 }, { P_MIX_O2, 92 },
     WENV4(0, 127, 70, 40, 0, 40, 0, 40), { P_WE_KEYOFF, 2 }, WREL(30, 0), { P_CUTOFF, 62 }, { P_RES, 30 }, AENV(0, 70, 116, 40), VIB,
-    { P_PLAYMODE, PM_LEGATO }, { P_GLIDE, 1 }, { P_GLIDE_RATE, 20 }, E };
+    { P_PLAYMODE, PM_LEGATO }, { P_GLIDE, 1 }, { P_GLIDE_RATE, 20 }, E
+};
 
 /* -------------------------------------------------------------------- ARPS, PLUCKS --- */
-static const um_set_t S_PLUCK[] = {   /* a digital pluck, the wave envelope's snap */
+static const um_set_t S_PLUCK[] = {
     MODERN, W1(75, 0, 50), W2(74, 0, 40), { O2(DETUNE), 8 }, { P_MIX_O1, 80 }, { P_MIX_O2, 60 }, WENV4(0, 127, 46, 0, 0, 0, 0, 0),
-    { P_WE_KEYOFF, 1 }, WREL(30, 0), { P_CUTOFF, 48 }, { P_F_ENVAMT, 30 }, FENV(0, 54, 0, 50), AENV(0, 66, 0, 60), E };
-static const um_set_t S_ARPSEQ[] = {   /* the arp: up two octaves, sixteenths, pattern 2 */
+    { P_WE_KEYOFF, 1 }, WREL(30, 0), { P_CUTOFF, 48 }, { P_F_ENVAMT, 30 }, FENV(0, 54, 0, 50), AENV(0, 66, 0, 60), E
+};
+static const um_set_t S_ARPSEQ[] = {
     W1(3, 10, 40), W2(5, 20, 20), { O2(DETUNE), 6 }, { P_MIX_O1, 80 }, { P_MIX_O2, 54 }, WENV4(0, 127, 44, 0, 0, 0, 0, 0),
     { P_WE_KEYOFF, 1 }, { P_CUTOFF, 34 }, { P_RES, 50 }, { P_F_ENVAMT, 30 }, FENV(0, 50, 0, 40), AENV(0, 56, 0, 44),
-    ARP(AM_NORMAL, 12, 2, AD_UP, 2), E };
-static const um_set_t S_CHORDARP[] = {   /* CHORD: the held keys at once, up the octaves */
+    ARP(AM_NORMAL, 12, 2, AD_UP, 2), E
+};
+static const um_set_t S_CHORDARP[] = {
     MODERN, W1(81, 30, 30), W2(83, 20, 20), { O2(DETUNE), 8 }, { P_MIX_O1, 70 }, { P_MIX_O2, 60 }, WENV4(0, 127, 40, 0, 0, 0, 0, 0),
-    { P_WE_KEYOFF, 1 }, { P_CUTOFF, 52 }, { P_F_ENVAMT, 20 }, FENV(0, 50, 10, 40), AENV(0, 58, 0, 46), ARP(AM_NORMAL, 11, 3, AD_CHORD, 2), E };
-static const um_set_t S_STEPTABLE[] = {   /* a stepping DIGITAL table under an arp in pattern 6 */
+    { P_WE_KEYOFF, 1 }, { P_CUTOFF, 52 }, { P_F_ENVAMT, 20 }, FENV(0, 50, 10, 40), AENV(0, 58, 0, 46), ARP(AM_NORMAL, 11, 3, AD_CHORD, 2), E
+};
+static const um_set_t S_STEPTABLE[] = {
     W1(78, 0, 60), WENV4(0, 0, 54, 127, 0, 127, 0, 127), { P_WE_KEYOFF, 2 }, { P_MIX_O1, 84 }, { P_CUTOFF, 58 }, { P_RES, 30 },
-    AENV(0, 60, 0, 40), ARP(AM_NORMAL, 12, 6, AD_ALTUP, 3), E };
-static const um_set_t S_BERLIN[] = {   /* a sequencer bass in eighths, held: HOLD */
+    AENV(0, 60, 0, 40), ARP(AM_NORMAL, 12, 6, AD_ALTUP, 3), E
+};
+static const um_set_t S_BERLIN[] = {
     W1(0, 0, 40), W2(16, 10, 0), { O1(OCT), -1 }, { O2(OCT), -1 }, { O2(DETUNE), 6 }, { P_MIX_O1, 84 }, { P_MIX_O2, 60 },
     WENV4(0, 127, 40, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, { P_CUTOFF, 18 }, { P_RES, 60 }, { P_F_ENVAMT, 36 }, FENV(0, 50, 0, 40),
-    AENV(0, 54, 0, 40), ARP(AM_HOLD, 9, 0, AD_UP, 1), E };
+    AENV(0, 54, 0, 40), ARP(AM_HOLD, 9, 0, AD_UP, 1), E
+};
 
 /* -------------------------------------------------------------------- FX, DRUMS --- */
-static const um_set_t S_LASER[] = {   /* the wave envelope and the pitch down together */
+static const um_set_t S_LASER[] = {
     MODERN, W1(17, 60, -60), { O1(OCT), 1 }, { O1(PM_SRC), MS_VCFENV }, { O1(PM_CTRL), MC_MAX }, { O1(PM_AMT), 50 }, { P_MIX_O1, 90 },
-    WENV4(0, 127, 60, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, FENV(0, 66, 0, 60), { P_CUTOFF, 88 }, AENV(0, 70, 0, 60), E };
-static const um_set_t S_NOISESTORM[] = {   /* noise through a resonant filter, LFOs moving it */
+    WENV4(0, 127, 60, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, FENV(0, 66, 0, 60), { P_CUTOFF, 88 }, AENV(0, 70, 0, 60), E
+};
+static const um_set_t S_NOISESTORM[] = {
     { P_MIX_O1, 0 }, { P_MIX_NOISE, 96 }, { P_CUTOFF, 38 }, { P_RES, 96 }, { P_F_MSRC, MS_LFO1 }, { P_F_MAMT, 40 }, { P_L1_RATE, 30 },
-    { P_L1_SHAPE, LS_RANDOM }, { P_PAN_MSRC, MS_LFO2 }, { P_PAN_MAMT, 50 }, { P_L2_RATE, 50 }, AENV(70, 70, 120, 80), E };
-static const um_set_t S_METALHIT[] = {   /* a struck plate: METAL and ring modulation */
+    { P_L1_SHAPE, LS_RANDOM }, { P_PAN_MSRC, MS_LFO2 }, { P_PAN_MAMT, 50 }, { P_L2_RATE, 50 }, AENV(70, 70, 120, 80), E
+};
+static const um_set_t S_METALHIT[] = {
     MODERN, W1(45, 40, 0), W2(43, 30, 0), { O2(SEMI), 5 }, { O2(DETUNE), 20 }, { P_MIX_O1, 50 }, { P_MIX_O2, 40 }, { P_MIX_RING, 70 },
-    { P_MIX_NOISE, 20 }, { P_CUTOFF, 82 }, AENV(0, 76, 0, 70), E };
-static const um_set_t S_KICK[] = {   /* a sine falling two octaves */
+    { P_MIX_NOISE, 20 }, { P_CUTOFF, 82 }, AENV(0, 76, 0, 70), E
+};
+static const um_set_t S_KICK[] = {
     MODERN, W1(0, 61, 0), { O1(OCT), -2 }, { O1(PM_SRC), MS_VCFENV }, { O1(PM_CTRL), MC_MAX }, { O1(PM_AMT), 46 }, FENV(0, 40, 0, 40),
-    { P_MIX_O1, 100 }, { P_CUTOFF, 78 }, AENV(0, 56, 0, 50), { P_A_VELO, 30 }, E };
-static const um_set_t S_ZAP[] = {   /* an FM zap: the index and the pitch falling */
+    { P_MIX_O1, 100 }, { P_CUTOFF, 78 }, AENV(0, 56, 0, 50), { P_A_VELO, 30 }, E
+};
+static const um_set_t S_ZAP[] = {
     MODERN, W1(52, 60, -60), WENV4(0, 127, 30, 0, 0, 0, 0, 0), { P_WE_KEYOFF, 1 }, { O1(PM_SRC), MS_WAVEENV }, { O1(PM_CTRL), MC_MAX },
-    { O1(PM_AMT), 40 }, { P_MIX_O1, 90 }, { P_CUTOFF, 88 }, AENV(0, 50, 0, 40), E };
-static const um_set_t S_TOYBOX[] = {   /* a music box in 8 bits: the classic square, a high bell */
+    { O1(PM_AMT), 40 }, { P_MIX_O1, 90 }, { P_CUTOFF, 88 }, AENV(0, 50, 0, 40), E
+};
+static const um_set_t S_TOYBOX[] = {
     W1(0, 62, 0), W2(40, 20, 0), { O1(OCT), 1 }, { O2(OCT), 2 }, { P_MIX_O1, 64 }, { P_MIX_O2, 40 }, { P_CUTOFF, 78 },
-    AENV(0, 74, 0, 70), E };
+    AENV(0, 74, 0, 70), E
+};
 
+/* ---------------------------------------------------------- KRYOZONE EXPANSION 01 --- */
+static const um_set_t S_CRYSTALMOTION[] = {
+    MODERN, W1(72, 8, 30), W2(73, 24, 24),
+    { O2(DETUNE), 8 }, { P_MIX_O1, 78 }, { P_MIX_O2, 64 },
+    { P_CUTOFF, 76 }, AENV(60, 70, 118, 80), VIB, E
+};
+static const um_set_t S_NIGHTDRIVE[] = {
+    W1(16, 12, 30), W2(18, 20, 20),
+    { O1(OCT), -1 }, { O2(OCT), -1 }, { P_MIX_O1, 82 },
+    { P_MIX_O2, 70 }, { P_CUTOFF, 34 }, { P_RES, 38 },
+    FENV(0, 58, 24, 44), AENV(0, 60, 120, 34), E
+};
+static const um_set_t S_VAPORTRAIL[] = {
+    MODERN, W1(76, 10, 0), W2(77, 34, 0),
+    { O2(DETUNE), 12 }, { O1(WM_SRC), MS_LFO1 },
+    { O1(WM_AMT), 24 }, { P_L1_RATE, 24 },
+    { P_MIX_O1, 76 }, { P_MIX_O2, 68 },
+    { P_CUTOFF, 68 }, AENV(80, 70, 120, 90), E
+};
+static const um_set_t S_IRONHEART[] = {
+    MODERN, W1(40, 18, 0), W2(45, 42, 0),
+    { O2(OCT), -1 }, { O2(DETUNE), 18 },
+    { P_MIX_O1, 70 }, { P_MIX_O2, 58 }, { P_MIX_RING, 42 },
+    { P_CUTOFF, 62 }, { P_RES, 28 },
+    AENV(8, 70, 116, 64), E
+};
+static const um_set_t S_POLARITY[] = {
+    MODERN, W1(48, 12, 42), W2(52, 28, -24),
+    { O2(SEMI), 12 }, { P_MIX_O1, 80 }, { P_MIX_O2, 48 },
+    WENV4(0, 127, 60, 20, 80, 0, 0, 0),
+    { P_WE_KEYOFF, 2 }, WREL(40, 0),
+    AENV(0, 82, 0, 70), E
+};
+static const um_set_t S_DEEPFREEZE[] = {
+    MODERN, W1(88, 18, 0), W2(92, 40, 0),
+    { O2(DETUNE), 6 }, { P_MIX_O1, 74 }, { P_MIX_O2, 62 },
+    { O1(WM_SRC), MS_FREEENV }, { O1(WM_AMT), 32 },
+    FREE(100, 50, 100, -40, 100, 40, 100, 0),
+    { P_FR_LOOP, FL_LOOP }, { P_CUTOFF, 72 },
+    AENV(80, 80, 120, 90), E
+};
+static const um_set_t S_RAZORWIRE[] = {
+    { P_ASICBUG, 1 }, W1(8, 20, 34), W2(16, 36, 28),
+    { O2(SEMI), 7 }, { O2(DETUNE), 14 },
+    { P_MIX_O1, 100 }, { P_MIX_O2, 92 },
+    { P_CUTOFF, 48 }, { P_RES, 46 },
+    FENV(0, 52, 18, 40), AENV(0, 64, 112, 36), E
+};
+static const um_set_t S_HEAVENSGATE[] = {
+    MODERN, W1(24, 4, 40), W2(32, 18, 30),
+    { O2(OCT), 1 }, { O2(DETUNE), 5 },
+    { P_MIX_O1, 78 }, { P_MIX_O2, 64 },
+    { O1(WM_SRC), MS_LFO2 }, { O1(WM_AMT), 12 },
+    { P_L2_RATE, 18 }, { P_CUTOFF, 82 },
+    AENV(72, 80, 120, 100), VIB, E
+};
+static const um_set_t S_GRAVITYWELL[] = {
+    MODERN, W1(64, 12, 50), W2(68, 40, -20),
+    { O1(OCT), -1 }, { O2(OCT), 1 },
+    { P_MIX_O1, 82 }, { P_MIX_O2, 54 },
+    { O1(WM_SRC), MS_LFO1 }, { O1(WM_AMT), 36 },
+    { P_L1_RATE, 14 }, { P_CUTOFF, 58 },
+    FENV(60, 80, 90, 70), AENV(70, 80, 120, 90), E
+};
+static const um_set_t S_LASTLIGHT[] = {
+    MODERN, W1(80, 50, 0), W2(84, 24, 0),
+    { O2(DETUNE), 10 }, { P_MIX_O1, 72 }, { P_MIX_O2, 66 },
+    { P_CUTOFF, 88 }, { P_F_ENVAMT, 12 },
+    FENV(90, 90, 110, 100), AENV(80, 90, 120, 110),
+    VIB, E
+};
+
+/* ---------------------------------------------------------- FACTORY PRESETS --- */
 const um_preset_t UM_PRESETS[] = {
     { "INIT SOUND", "Init", S_INIT },
+
     { "WELLENSALAT PAD", "Pad", S_MWPAD },
     { "GLASS CHOIR", "Pad", S_GLASSCHOIR },
     { "DIGITAL DAWN", "Pad", S_DAWN },
@@ -166,34 +275,52 @@ const um_preset_t UM_PRESETS[] = {
     { "FROZEN COMB", "Pad", S_FROZENCOMB },
     { "SPECTRAL DRIFT", "Pad", S_DRIFT },
     { "SLOW SCAN", "Pad", S_SLOWSCAN },
+
     { "WAVE PIANO", "Keys", S_WAVEPIANO },
     { "DRAWBAR ORGAN", "Keys", S_ORGAN },
     { "TINE PIANO", "Keys", S_EPIANO },
     { "BELL TOWER", "Keys", S_BELLS },
     { "8-BIT HARPSI", "Keys", S_HARPSI },
+
     { "RESO BASS", "Bass", S_RESOBASS },
     { "SYNC BASS", "Bass", S_SYNCBASS },
     { "FOLD BASS", "Bass", S_FOLDBASS },
     { "SUB WAVE", "Bass", S_SUBWAVE },
     { "ASIC GROWL", "Bass", S_ASICGROWL },
     { "ACID TABLE", "Bass", S_ACIDTABLE },
+
     { "SYNC LEAD", "Lead", S_SYNCLEAD },
     { "VOX LEAD", "Lead", S_VOXLEAD },
     { "RING LEAD", "Lead", S_RINGLEAD },
     { "UNISON GLIDE", "Lead", S_MONOGLIDE },
     { "8-BIT SCREAM", "Lead", S_SCREAM },
+
     { "DIGI PLUCK", "Arp", S_PLUCK },
     { "ARP SEQUENCE", "Arp", S_ARPSEQ },
     { "CHORD ARP", "Arp", S_CHORDARP },
     { "STEP TABLE", "Arp", S_STEPTABLE },
     { "BERLIN WAVES", "Arp", S_BERLIN },
+
     { "LASER SCAN", "FX", S_LASER },
     { "NOISE STORM", "FX", S_NOISESTORM },
     { "METAL HIT", "FX", S_METALHIT },
     { "WAVE KICK", "FX", S_KICK },
     { "FM ZAP", "FX", S_ZAP },
     { "TOY BOX", "FX", S_TOYBOX },
+
+    /* KRYOZONE EXPANSION 01 */
+    { "CRYSTAL MOTION", "Pad", S_CRYSTALMOTION },
+    { "NIGHT DRIVE", "Bass", S_NIGHTDRIVE },
+    { "VAPOR TRAIL", "Pad", S_VAPORTRAIL },
+    { "IRON HEART", "FX", S_IRONHEART },
+    { "POLARITY", "Keys", S_POLARITY },
+    { "DEEP FREEZE", "Pad", S_DEEPFREEZE },
+    { "RAZOR WIRE", "Lead", S_RAZORWIRE },
+    { "HEAVEN'S GATE", "Pad", S_HEAVENSGATE },
+    { "GRAVITY WELL", "Bass", S_GRAVITYWELL },
+    { "LAST LIGHT", "Pad", S_LASTLIGHT },
 };
+
 const int UM_NPRESETS = (int)(sizeof UM_PRESETS / sizeof UM_PRESETS[0]);
 
 void um_preset_values(int i, float *out)
