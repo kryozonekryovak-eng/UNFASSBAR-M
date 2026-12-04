@@ -720,29 +720,85 @@ Image innerKnob(float d, juce::uint32 seed, float scale)
 }
 
 /* --------------------------------------------------------------------------------- the keys --- */
+
 void key(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 seed)
 {
     Rng rn(seed);
-    /* the collar: a hole in the metal, its edge; the cap's shadow */
-    recess(g, r.expanded(3.5f), 5.0f, 4.0f);
-    g.setColour(Colour(0xff07080b)); g.fillRoundedRectangle(r.expanded(3.0f), 5.0f);
-    auto b = down ? r.reduced(1.2f).translated(0, 0.8f) : r;
-    float tone = 0.9f + 0.18f * rn.next();
-    juce::ColourGradient body(Colour(0xff4a4c52).withMultipliedBrightness(tone), b.getRight(), b.getY(), Colour(0xff141519), b.getX(), b.getBottom(), false);
-    g.setGradientFill(body); g.fillRoundedRectangle(b, 4.0f);
+
+    const Colour graphite(0xff29272d);
+    const Colour silver(0xffaeb4c0);
+    const Colour cyan(0xff48dcff);
+    const Colour purple(0xffb85cff);
+
+    recess(g, r.expanded(4.0f), 5.0f, 4.0f);
+
+    g.setColour(Colour(0xff08090c));
+    g.fillRoundedRectangle(r.expanded(3.0f), 5.0f);
+
+    juce::ColourGradient frame(
+        silver, r.getX(), r.getY(),
+        Colour(0xff34343c), r.getRight(), r.getBottom(), false);
+    frame.addColour(0.48, Colour(0xff737984));
+    g.setGradientFill(frame);
+    g.fillRoundedRectangle(r.expanded(1.5f), 4.5f);
+
+    auto b = down ? r.reduced(1.2f).translated(0.0f, 0.8f) : r;
+    float tone = 0.94f + 0.10f * rn.next();
+
+    juce::ColourGradient body(
+        Colour(0xff41414a).withMultipliedBrightness(tone),
+        b.getRight(), b.getY(),
+        Colour(0xff101116), b.getX(), b.getBottom(), false);
+    body.addColour(0.48, graphite);
+    g.setGradientFill(body);
+    g.fillRoundedRectangle(b, 4.0f);
+
     auto top = b.reduced(b.getWidth() * 0.1f, b.getHeight() * 0.12f);
-    juce::ColourGradient dish(Colour(0xff26282d).withMultipliedBrightness(tone), top.getX(), top.getY(), Colour(0xff35373d).withMultipliedBrightness(tone), top.getX(), top.getBottom(), false);
-    g.setGradientFill(dish); g.fillRoundedRectangle(top, 3.0f);
-    g.setColour(Colour(0x30ffffff)); g.drawLine(b.getX() + 4, b.getY() + 1.0f, b.getRight() - 4, b.getY() + 1.0f, 0.8f);
-    g.setColour(Colour(0x60000000)); g.drawRoundedRectangle(b, 4.0f, 0.8f);
-    /* the lamp in its top, the shine of the ones pressed most */
-    g.setColour(Colour(0xfffff4e6).withAlpha(0.06f + 0.05f * rn.next()));
-    g.fillRoundedRectangle(top.withHeight(top.getHeight() * 0.35f).translated(0, 1), 2.0f);
-    if (rn.next() > 0.55f) { g.setColour(Colour(0x12ffffff)); g.fillEllipse(top.reduced(top.getWidth() * 0.2f, top.getHeight() * 0.25f)); }
-    if (rn.next() > 0.65f) {
-        g.setColour(Colour(0x80d8d4cc));
-        g.fillEllipse(top.getX() + rn.next() * top.getWidth(), top.getY() + rn.next() * top.getHeight(), 0.9f, 0.7f);
+
+    juce::ColourGradient dish(
+        Colour(0xff353841).withMultipliedBrightness(tone),
+        top.getX(), top.getY(),
+        Colour(0xff171a22),
+        top.getX(), top.getBottom(), false);
+    dish.addColour(0.45, Colour(0xff292d36));
+    g.setGradientFill(dish);
+    g.fillRoundedRectangle(top, 3.0f);
+
+    g.setColour(cyan.withAlpha(0.36f));
+    g.drawLine(b.getX() + 4.0f, b.getY() + 1.0f,
+               b.getCentreX(), b.getY() + 1.0f, 0.8f);
+
+    g.setColour(purple.withAlpha(0.30f));
+    g.drawLine(b.getCentreX(), b.getY() + 1.0f,
+               b.getRight() - 4.0f, b.getY() + 1.0f, 0.8f);
+
+    g.setColour(Colour(0x40ffffff));
+    g.drawLine(b.getX() + 4.0f, b.getBottom() - 1.0f,
+               b.getRight() - 4.0f, b.getBottom() - 1.0f, 0.7f);
+
+    g.setColour(Colour(0x60000000));
+    g.drawRoundedRectangle(b, 4.0f, 0.8f);
+
+    g.setColour(Colour(0xfffff4e6).withAlpha(0.07f + 0.04f * rn.next()));
+    g.fillRoundedRectangle(
+        top.withHeight(top.getHeight() * 0.35f).translated(0.0f, 1.0f), 2.0f);
+
+    if (rn.next() > 0.55f)
+    {
+        g.setColour(Colour(0x12ffffff));
+        g.fillEllipse(top.reduced(top.getWidth() * 0.2f, top.getHeight() * 0.25f));
     }
+
+    if (rn.next() > 0.65f)
+    {
+        g.setColour(Colour(0x80d8d4cc));
+        g.fillEllipse(
+            top.getX() + rn.next() * top.getWidth(),
+            top.getY() + rn.next() * top.getHeight(),
+            0.9f, 0.7f);
+    }
+}
+
 }
 
 
