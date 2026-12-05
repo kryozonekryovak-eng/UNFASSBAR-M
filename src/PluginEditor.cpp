@@ -554,16 +554,6 @@ Shell::Shell(UmProcessor &p) : proc(p), palette(*this), panel(*this)
 {
     addChildComponent(palette);
     addAndMakeVisible(panel);
-    skinSelector.addItem("Classic Blue", 1);
-skinSelector.addItem("Skin 2", 2);
-skinSelector.addItem("Skin 3", 3);
-skinSelector.setSelectedId(1, juce::dontSendNotification);
-skinSelector.onChange = [this] {
-    const int id = skinSelector.getSelectedId();
-    // swap your UM_DATA background image here based on `id`
-    repaint();
-};
-addAndMakeVisible(skinSelector);
     palette.layout(PanelView::W, PanelView::H);
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
@@ -580,7 +570,6 @@ void Shell::setPalette(bool open)
     palette.setVisible(open);
     panel.setVisible(!open);
     resized();
-    skinSelector.setBounds(getWidth() - 280, 14, 120, 24);
     if (onLayout) onLayout();
 }
 
@@ -836,12 +825,28 @@ void UmEditor::fitLayout()
     resized();
 }
 
-UmEditor::~UmEditor() { UmProcessor::rememberUi(proc.uiScale.load(), proc.uiPalette.load()); }
-
-void UmEditor::resized()
+UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
 {
+    addAndMakeVisible(shell);
+    setResizable(true, true);
+    shell.onLayout = [this] { fitLayout(); };
+    fitLayout();
+    addAndMakeVisible(help);
     help.place(0.835f, 0.07f, 0.013f);
-    float s = (float)getWidth() / (float)shell.layoutW();
-    shell.setTransform(juce::AffineTransform::scale(s));
-    if (ready) proc.uiScale.store(s);
+    skinSelector.addItem("Classic Blue", 1);
+    skinSelector.addItem("Skin 2", 2);
+    skinSelector.addItem("Skin 3", 3);
+    skinSelector.setSelectedId(1, juce::dontSendNotification);
+    skinSelector.onChange = [this] {
+        const int id = skinSelector.getSelectedId();
+        // swap your UM_DATA background image here based on `id`
+        repaint();
+    };
+    addAndMakeVisible(skinSelector);
+    swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
+    tips.setFinder([this](juce::Component &c, jupt) -> swtd::Found {);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        return f;
+    });
 }
