@@ -844,8 +844,7 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     };
     addAndMakeVisible(skinSelector);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
-    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {);
-        swtd::Found f;
+     tips.setFinder([this](juce::Component &c, jupt) -> swtd::Found { 
         if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
         return f;
     });
