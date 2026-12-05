@@ -63,9 +63,9 @@ juce_add_plugin(UnfassbarM
     LV2URI "https://github.com/swtdr34mz-afk/UNFASSBAR-M"
     MICROPHONE_PERMISSION_ENABLED FALSE)
 
-set(UM_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
+set(UM_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png
+    res/skin_zebra.png res/skin_pink.jpg res/skin_orange.jpg res/skin_neon.jpg res/skin_matte.jpg)
 juce_add_binary_data(UMData SOURCES ${UM_DATA})
-
 set(UM_SOURCES swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Palette.cpp src/Art.cpp
     dsp/um.c dsp/params.c dsp/presets.c dsp/wavetables.c)
 target_sources(UnfassbarM PRIVATE ${UM_SOURCES})
