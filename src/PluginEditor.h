@@ -146,6 +146,12 @@ private:
     void arp(juce::Graphics &, juce::Rectangle<float>);
 };
 
+/* the skin list's print, in the panel's units (the default is too small to read once scaled down) */
+struct SkinBoxLook : juce::LookAndFeel_V4
+{
+    juce::Font getComboBoxFont(juce::ComboBox &) override { return Fonts::get().print(28.0f); }
+};
+
 /* the panel */
 class PanelView : public juce::Component
 {
@@ -161,6 +167,9 @@ public:
     std::vector<std::pair<juce::String, juce::Rectangle<float>>> layoutBoxes() const;
     std::vector<std::pair<juce::String, juce::Rectangle<float>>> sectionFrames() const;
     void tick();
+    void applySkin();                        /* (when the chosen skin is not the one drawn) */
+    SkinBoxLook skinLook;                    /* (before the box: outlives it) */
+    juce::ComboBox skinBox;                  /* SKIN: in the header, left of PHONE */
     Display display;
     std::vector<Control *> controls;
     std::vector<Button *> buttons;
@@ -180,6 +189,7 @@ private:
     std::vector<Section> sections;
     juce::Image face, tag;
     float faceScale = 0;
+    int skin = 0;                            /* the one drawn */
     std::thread upgrader;
     std::atomic<bool> abortUpgrade{ false };
     std::atomic<juce::Image *> upgraded{ nullptr };
@@ -245,6 +255,7 @@ public:
     void layout(float width, float height);
     void paint(juce::Graphics &) override;
     void tick();
+    void applySkin();
     Display display;
     Button back;                             /* PANEL: the panel again */
 private:
@@ -259,6 +270,7 @@ private:
     std::vector<juce::Rectangle<float>> slots;
     juce::Image bg;
     float bgScale = 0;
+    int skin = 0;
 };
 
 /* the whole window */
@@ -323,7 +335,6 @@ public:
     um_ui::Shell &getShell() { return shell; }
     void fitLayout();
 private:
- juce::ComboBox skinSelector; 
     UmProcessor &proc;
     juce::SharedResourcePointer<um_ui::UiResources> resources;
     um_ui::Shell shell;

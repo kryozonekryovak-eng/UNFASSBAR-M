@@ -620,11 +620,16 @@ void Shell::choosePatch(juce::Component *near)
             if (c == UM_PRESETS[i].category) sub.addItem(i + 1, programNumber(i) + "  " + UM_PRESETS[i].name, true, i == cur);
         m.addSubMenu(c, sub);
     }
-    if (!proc.userPresets.empty()) {
+    /* the user's own sounds, then each bank in its own menu */
+    juce::StringArray banks;
+    for (auto &u : proc.userPresets) banks.addIfNotAlreadyThere(u.bank);
+    banks.sort(true);
+    for (auto &bank : banks) {
         juce::PopupMenu sub;
         for (int i = 0; i < (int)proc.userPresets.size(); i++)
-            sub.addItem(UM_NPRESETS + i + 1, programNumber(UM_NPRESETS + i) + "  " + proc.userPresets[(size_t)i].name, true, UM_NPRESETS + i == cur);
-        m.addSubMenu("USER", sub);
+            if (proc.userPresets[(size_t)i].bank == bank)
+                sub.addItem(UM_NPRESETS + i + 1, programNumber(UM_NPRESETS + i) + "  " + proc.userPresets[(size_t)i].name, true, UM_NPRESETS + i == cur);
+        m.addSubMenu(bank.isEmpty() ? juce::String("USER") : bank, sub);
     }
     juce::Component::SafePointer<Shell> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
@@ -788,7 +793,7 @@ void Shell::encoderStep(int which, int d, bool fine)
     touched(p);
 }
 
-void Shell::timerCallback() { if (int p = watch.poll(proc); p >= 0 && p < UM_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
+void Shell::timerCallback() { panel.applySkin(); palette.applySkin(); if (int p = watch.poll(proc); p >= 0 && p < UM_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
@@ -825,27 +830,12 @@ void UmEditor::fitLayout()
     resized();
 }
 
-UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
+UmEditor::~UmEditor() { UmProcessor::rememberUi(proc.uiScale.load(), proc.uiPalette.load(), proc.uiSkin.load()); }
+
+void UmEditor::resized()
 {
-    addAndMakeVisible(shell);
-    setResizable(true, true);
-    shell.onLayout = [this] { fitLayout(); };
-    fitLayout();
-    addAndMakeVisible(help);
     help.place(0.835f, 0.07f, 0.013f);
-    skinSelector.addItem("Classic Blue", 1);
-    skinSelector.addItem("Skin 2", 2);
-    skinSelector.addItem("Skin 3", 3);
-    skinSelector.setSelectedId(1, juce::dontSendNotification);
-    skinSelector.onChange = [this] {
-        const int id = skinSelector.getSelectedId();
-        // swap your UM_DATA background image here based on `id`
-        repaint();
-    };
-    addAndMakeVisible(skinSelector);
-    swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
-     tips.setFinder([this](juce::Component &c, jupt) -> swtd::Found { 
-        if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
-        return f;
-    });
+    float s = (float)getWidth() / (float)shell.layoutW();
+    shell.setTransform(juce::AffineTransform::scale(s));
+    if (ready) proc.uiScale.store(s);
 }

@@ -2,6 +2,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
 #include "PluginProcessor.h"
+#include "Skins.h"
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -53,6 +54,7 @@ UmProcessor::UmProcessor()
     program = 1;
     uiScale.store(lastScale());
     uiPalette.store(lastPalette());
+    uiSkin.store(lastSkin());
     loadUserPresets();
     snapshotStored();
     setupRemote();
@@ -104,12 +106,18 @@ int UmProcessor::lastPalette()
     if (auto xml = juce::XmlDocument::parse(settingsFile())) return juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", 0));
     return 0;
 }
-void UmProcessor::rememberUi(float s, int palette)
+int UmProcessor::lastSkin()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return juce::jlimit(0, um_skin::COUNT - 1, xml->getIntAttribute("uiSkin", 0));
+    return 0;
+}
+void UmProcessor::rememberUi(float s, int palette, int skin)
 {
     juce::XmlElement xml("UNFASSBARMSETTINGS");
     if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
     xml.setAttribute("uiScale", (double)juce::jlimit(0.25f, 1.2f, s));
     xml.setAttribute("uiPalette", palette);
+    xml.setAttribute("uiSkin", skin);
     settingsFile().getParentDirectory().createDirectory();
     xml.writeTo(settingsFile());
 }
@@ -320,6 +328,7 @@ void UmProcessor::loadUserPresets()
             if (!xml->hasTagName("UNFASSBARMSOUND")) continue;
             UserPreset u;
             u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
+            u.bank = xml->getStringAttribute("bank");
             u.v.resize((size_t)UM_NPARAM);
             /* (by the parameters' ids: a later version's new parameters take INIT's values) */
             for (int i = 0; i < UM_NPARAM; i++)
@@ -341,7 +350,10 @@ int UmProcessor::savePreset(const juce::String &name)
     for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(um_param_info(i)->id, (double)value(i));
     auto folder = presetFolder();
     folder.createDirectory();
-    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".unfassbar"))) return -1;
+    const auto file = folder.getChildFile(juce::File::createLegalFileName(clean) + ".unfassbar");
+    if (auto old = juce::XmlDocument::parse(file))   /* (stored over a bank's sound: it stays in the bank) */
+        if (old->hasAttribute("bank")) xml.setAttribute("bank", old->getStringAttribute("bank"));
+    if (!xml.writeTo(file)) return -1;
     loadUserPresets();
     for (size_t i = 0; i < userPresets.size(); i++)
         if (userPresets[i].name == clean) {
@@ -362,6 +374,7 @@ void UmProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("program", program);
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiPalette", uiPalette.load());
+    xml->setAttribute("uiSkin", uiSkin.load());
     xml->setAttribute("soundVersion", SOUND_VERSION);
     copyXmlToBinary(*xml, dest);
 }
@@ -373,6 +386,7 @@ void UmProcessor::setStateInformation(const void *data, int size)
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 1));
     uiScale.store((float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
+    uiSkin.store(juce::jlimit(0, um_skin::COUNT - 1, xml->getIntAttribute("uiSkin", lastSkin())));
     {
         auto param = [&](int p) -> juce::XmlElement * {
             for (auto *e : xml->getChildWithTagNameIterator("PARAM")) if (e->getStringAttribute("id") == um_param_info(p)->id) return e;

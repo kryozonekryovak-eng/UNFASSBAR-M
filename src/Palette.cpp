@@ -7,6 +7,7 @@
  * The panel and the fader page always show the same values. */
 #include "PluginEditor.h"
 #include "Art.h"
+#include "Skins.h"
 #include <cmath>
 
 using namespace um_ui;
@@ -257,8 +258,19 @@ void Palette::layout(float width, float height)
     setSize((int)w, (int)h);
 }
 
+void Palette::applySkin()
+{
+    const int want = juce::jlimit(0, um_skin::COUNT - 1, shell.proc.uiSkin.load());
+    if (want == skin) return;
+    skin = want;
+    bg = {};
+    bgScale = 0;
+    repaint();
+}
+
 void Palette::paint(juce::Graphics &g)
 {
+    applySkin();
     float sc = juce::jlimit(1.0f, 2.5f, std::ceil(g.getInternalContext().getPhysicalPixelScaleFactor() * 2.0f) / 2.0f);
     if (!bg.isValid() || bgScale < sc - 0.01f) {
         /* the same blue steel with its flake; where hands go to the faders, a little polish and a fingerprint or two
@@ -268,7 +280,9 @@ void Palette::paint(juce::Graphics &g)
         for (size_t k = 0; k < bands.size(); k += 3) wear.push_back(bands[k].r.reduced(bands[k].r.getWidth() * 0.3f, 60.0f));
         for (size_t k = 1; k < bands.size(); k += 4)
             prints.push_back({ { bands[k].r.getCentreX() + 30.0f, bands[k].r.getBottom() - 34.0f }, 8.5f, 0.3f * (float)k, (juce::uint32)(40 + k) });
-        auto coat = um_art::paint((int)w, (int)h, sc, C_COAT, 0x7B3u, um_art::LAMP, wear, prints, nullptr, 0.8f, 0.3f);
+        const auto &K = um_skin::get(skin);
+        auto coat = skin == um_skin::CLASSIC ? um_art::paint((int)w, (int)h, sc, C_COAT, 0x7B3u, um_art::LAMP, wear, prints, nullptr, 0.8f, 0.3f)
+                                             : um_skin::coat(skin, w, h, sc);
         bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));
@@ -310,6 +324,7 @@ void Palette::paint(juce::Graphics &g)
         }
         for (auto &bd : bands) {
             auto r = bd.r.reduced(8.0f);
+            if (K.glowA != 0) { b.setColour(Colour(0x80000000)); b.fillRoundedRectangle(r, 10.0f); }
             b.setColour(Colour(0x38000000)); b.drawRoundedRectangle(r.translated(0.8f, 1.2f), 10.0f, 3.5f);
             b.setColour(C_INK); b.drawRoundedRectangle(r, 10.0f, 3.5f);
             auto f = Fonts::get().heading(21.0f);
@@ -318,14 +333,14 @@ void Palette::paint(juce::Graphics &g)
             b.setColour(Colour(0x40000000)); b.fillRoundedRectangle(plate.translated(0.8f, 1.2f), 14.0f);
             b.setColour(C_INK); b.fillRoundedRectangle(plate, 14.0f);
             b.setFont(f);
-            b.setColour(C_COAT.darker(0.3f)); b.drawSingleLineText(bd.title, (int)(plate.getX() + 13), (int)(plate.getCentreY() + 7.5f));
+            b.setColour(Colour(K.base).darker(0.3f)); b.drawSingleLineText(bd.title, (int)(plate.getX() + 13), (int)(plate.getCentreY() + 7.5f));
         }
         /* the head: the name, the display's bezel, PANEL */
         {
             auto r = head;
             b.setColour(C_INK); b.drawRoundedRectangle(r, 8.0f, 3.5f);
             b.setFont(Fonts::get().heading(84.0f));
-            b.setColour(Colour(0xffe8392a)); b.drawSingleLineText("M", (int)(r.getX() + 26), (int)(r.getCentreY() + 30));
+            b.setColour(Colour(K.accent)); b.drawSingleLineText("M", (int)(r.getX() + 26), (int)(r.getCentreY() + 30));
             b.setFont(Fonts::get().heading(30.0f));
             b.setColour(C_INK); b.drawSingleLineText("U N F A S S B A R", (int)(r.getX() + 110), (int)(r.getCentreY() + 2));
             b.setFont(Fonts::get().print(18.0f));

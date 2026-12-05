@@ -41,7 +41,7 @@ public:
     void setStateInformation(const void *data, int sizeInBytes) override;
 
     /* the user's own sounds: files in Documents/UNFASSBAR M/Sounds, after the factory ones */
-    struct UserPreset { juce::String name; std::vector<float> v; };
+    struct UserPreset { juce::String name; std::vector<float> v; juce::String bank; };   /* bank: its own menu ("": USER) */
     std::vector<UserPreset> userPresets;
     static juce::File presetFolder();
     void loadUserPresets();
@@ -63,9 +63,11 @@ public:
     std::atomic<int> panicRequest{0};
     std::atomic<float> uiScale{0.5f};          /* the window's size, saved with the project and for the next one */
     std::atomic<int> uiPalette{0};             /* the fader page instead of the panel */
+    std::atomic<int> uiSkin{0};                /* the look (Skins.h), saved like the size */
+    static int lastSkin();
     static float lastScale();
     static int lastPalette();
-    static void rememberUi(float s, int palette);
+    static void rememberUi(float s, int palette, int skin);
 
     /* the editor's own playing (the standalone's keys): queued, played in the next block */
     void uiNote(int note, float vel);          /* vel 0: off */

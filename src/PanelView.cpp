@@ -8,6 +8,7 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "Art.h"
+#include "Skins.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdlib>
@@ -25,11 +26,12 @@ Colour envColour(const char *n, juce::uint32 d) { auto *e = std::getenv(n); retu
 const Colour C_COAT = envColour("UM_COAT", 0xff2a5f9e), C_INK = envColour("UM_INK", 0xfff1f3f7), C_INK2 = C_INK.withAlpha(0.75f),
              C_RED = envColour("UM_RED", 0xffe8392a), C_LINE = C_INK.withAlpha(0.78f);
 constexpr float KB = 92.0f, KM = 74.0f, KS = 62.0f;   /* the knobs: big, middle, small */
-juce::Image *coatImg = nullptr;
-float coatScale = 0;
+/* (one coat per skin: two windows may show two skins) */
+juce::Image *coatImg[um_skin::COUNT] = {};
+float coatScale[um_skin::COUNT] = {};
 } // namespace
 
-void um_ui::releasePanelImages() { delete coatImg; coatImg = nullptr; coatScale = 0; }
+void um_ui::releasePanelImages() { for (int i = 0; i < um_skin::COUNT; i++) { delete coatImg[i]; coatImg[i] = nullptr; coatScale[i] = 0; } }
 
 PanelView::PanelView(Shell &s) : display(s), shell(s)
 {
@@ -39,10 +41,28 @@ PanelView::PanelView(Shell &s) : display(s), shell(s)
     phone = shell.proc.remote.makeButton(juce::Colour(0xffe2e8f2), juce::Colour(0xff17233a));
     phone->setBounds(2200, 78, 116, 28);
     addAndMakeVisible(*phone);
+    for (int i = 0; i < um_skin::COUNT; i++) skinBox.addItem(um_skin::get(i).name, i + 1);
+    skin = juce::jlimit(0, um_skin::COUNT - 1, shell.proc.uiSkin.load());
+    skinBox.setSelectedId(skin + 1, juce::dontSendNotification);
+    skinBox.setTooltip("Skin: choose the look of the plugin");
+    skinBox.setColour(juce::ComboBox::backgroundColourId, Colour(0xff0d1017));
+    skinBox.setColour(juce::ComboBox::textColourId, Colour(0xfff1f3f7));
+    skinBox.setColour(juce::ComboBox::outlineColourId, Colour(0x80ffffff));
+    skinBox.setColour(juce::ComboBox::arrowColourId, Colour(0xfff1f3f7));
+    skinBox.onChange = [this] {
+        auto &p = shell.proc;
+        p.uiSkin.store(skinBox.getSelectedId() - 1);
+        UmProcessor::rememberUi(p.uiScale.load(), p.uiPalette.load(), p.uiSkin.load());
+        applySkin();
+    };
+    skinBox.setLookAndFeel(&skinLook);
+    skinBox.setBounds(1840, 70, 270, 44);
+    addAndMakeVisible(skinBox);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
 }
 PanelView::~PanelView()
 {
+    skinBox.setLookAndFeel(nullptr);
     abortUpgrade.store(true);
     if (upgrader.joinable()) upgrader.join();
     delete upgraded.exchange(nullptr);
@@ -135,6 +155,8 @@ void PanelView::build()
     text(66, 118, "M", 100.0f, C_RED, 0, 2, -0.02f);
     text(178, 76, "U N F A S S B A R", 30.0f, C_INK, 0, 1, 0.0f);
     text(178, 110, "w a v e t a b l e   s y n t h e s i z e r", 19.0f, C_INK, 0, 0, 0.0f);
+
+    text(1822, 100, "skin", 19.0f, C_INK, 2);
 
     /* ---------------------------------------------------------------- the sound */
     section({ 50, 160, 250, 470 }, "SOUND");
@@ -274,8 +296,9 @@ void PanelView::build()
 }
 
 /* --------------------------------------------------------------------------------- the face --- */
-static juce::Image makeCoat(float s, const std::atomic<bool> *abort, juce::Rectangle<float> part = {})
+static juce::Image makeCoat(int skin, float s, const std::atomic<bool> *abort, juce::Rectangle<float> part = {})
 {
+    if (skin != um_skin::CLASSIC) return um_skin::coat(skin, PanelView::W, PanelView::H, s, part);
     /* where hands go: the cutoff, the wavetable knobs, the sound encoder, the display's encoders - a little polish
        there, fingerprints beside them (never on a knob: the knobs are drawn over the coat) */
     std::vector<juce::Rectangle<float>> wear = { { 560, 800, 180, 200 }, { 1260, 240, 200, 200 }, { 110, 230, 140, 140 }, { 380, 570, 640, 60 },
@@ -291,12 +314,12 @@ void PanelView::composeFace(float s)
     face = juce::Image(juce::Image::ARGB, (int)std::lround(W * s), (int)std::lround(H * s), true);
     juce::Graphics fg(face);
     fg.addTransform(juce::AffineTransform::scale(s));
-    paintFace(fg, *coatImg, { 0, 0, W, H });
+    paintFace(fg, *coatImg[skin], { 0, 0, W, H });
 }
 
 void PanelView::renderFaceNow(float s)
 {
-    if (coatImg == nullptr || coatScale < s - 0.01f) { delete coatImg; coatImg = new juce::Image(makeCoat(s, nullptr)); coatScale = s; }
+    if (coatImg[skin] == nullptr || coatScale[skin] < s - 0.01f) { delete coatImg[skin]; coatImg[skin] = new juce::Image(makeCoat(skin, s, nullptr)); coatScale[skin] = s; }
     composeFace(s);
 }
 
@@ -306,8 +329,8 @@ void PanelView::startUpgrade(float s)
     delete upgraded.exchange(nullptr);
     upgrading = true;
     upgradedScale = s;
-    upgrader = std::thread([this, s] {
-        auto *im = new juce::Image(makeCoat(s, &abortUpgrade));
+    upgrader = std::thread([this, s, k = skin] {
+        auto *im = new juce::Image(makeCoat(k, s, &abortUpgrade));
         if (abortUpgrade.load() || !im->isValid()) { delete im; return; }
         delete upgraded.exchange(im);
     });
@@ -318,16 +341,37 @@ void PanelView::takeUpgrade()
     auto *im = upgraded.exchange(nullptr);
     if (im == nullptr) return;
     if (upgrader.joinable()) upgrader.join();
-    if (upgradedScale > coatScale) { delete coatImg; coatImg = new juce::Image(*im); coatScale = upgradedScale; }
+    if (upgradedScale > coatScale[skin]) { delete coatImg[skin]; coatImg[skin] = new juce::Image(*im); coatScale[skin] = upgradedScale; }
     delete im;
     upgrading = false;
-    composeFace(coatScale);
+    composeFace(coatScale[skin]);
+    repaint();
+}
+
+void PanelView::applySkin()
+{
+    const int want = juce::jlimit(0, um_skin::COUNT - 1, shell.proc.uiSkin.load());
+    if (want == skin) return;
+    /* (a coat still being made is the old skin's: stop it and drop it) */
+    abortUpgrade.store(true);
+    if (upgrader.joinable()) upgrader.join();
+    delete upgraded.exchange(nullptr);
+    abortUpgrade.store(false);
+    upgrading = false;
+    skin = want;
+    skinBox.setSelectedId(skin + 1, juce::dontSendNotification);
+    face = {};
+    faceScale = 0;
+    sharp.cache = {};
     repaint();
 }
 
 void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rectangle<float> coatArea)
 {
     auto &F = Fonts::get();
+    const auto &K = um_skin::get(skin);
+    const bool classic = skin == um_skin::CLASSIC, lit = K.glowA != 0;
+    const Colour ink(K.ink), ground(K.base);
     g.fillAll(Colour(0xff0a0a0c));
     juce::Path shape;
     shape.addRoundedRectangle(3.0f, 3.0f, W - 6.0f, H - 8.0f, 18.0f);
@@ -361,28 +405,37 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
     {
         auto outer = juce::Rectangle<float>(20, 20, W - 40, H - 44);
         g.setColour(Colour(0x40000000)); g.drawRoundedRectangle(outer.translated(0.8f, 1.2f), 16.0f, 7.0f);
-        g.setColour(C_INK); g.drawRoundedRectangle(outer, 16.0f, 7.0f);
-        g.setColour(C_INK.withAlpha(0.85f)); g.drawRoundedRectangle(outer.reduced(12.0f), 10.0f, 1.8f);
+        g.setColour(ink); g.drawRoundedRectangle(outer, 16.0f, classic ? 7.0f : 2.0f);
+        g.setColour(ink.withAlpha(classic ? 0.85f : 0.35f)); g.drawRoundedRectangle(outer.reduced(12.0f), 10.0f, 1.8f);
         for (float y : { 642.0f, 666.0f }) {
             g.setColour(Colour(0x30000000)); g.drawLine(40, y + 1.0f, W - 40, y + 1.0f, 2.0f);
-            g.setColour(C_INK.withAlpha(0.85f)); g.drawLine(40, y, W - 40, y, 1.8f);
+            g.setColour(ink.withAlpha(classic ? 0.85f : 0.35f)); g.drawLine(40, y, W - 40, y, 1.8f);
         }
         g.setColour(Colour(0x35000000)); g.fillRect(32.0f, 649.0f, W - 64, 12.0f);
-        g.setColour(C_INK); g.fillRect(32.0f, 648.0f, W - 64, 11.0f);
+        g.setColour(ink.withAlpha(classic ? 1.0f : 0.25f)); g.fillRect(32.0f, 648.0f, W - 64, classic ? 11.0f : 3.0f);
     }
     for (auto &x : sections) {
         auto r = x.r.reduced(10.0f);
+        /* (on a busy ground the print needs a quieter field) */
+        if (lit) { g.setColour(Colour(skin == um_skin::NEON ? 0x66000000u : 0x80000000u)); g.fillRoundedRectangle(r, 12.0f); }
         g.setColour(Colour(0x38000000)); g.drawRoundedRectangle(r.translated(0.8f, 1.2f), 12.0f, 4.0f);
-        g.setColour(C_INK); g.drawRoundedRectangle(r, 12.0f, 4.0f);
+        g.setColour(ink.withAlpha(classic ? 1.0f : 0.7f)); g.drawRoundedRectangle(r, 12.0f, classic ? 4.0f : 2.0f);
         auto f = F.heading(24.0f);
         float tw = juce::GlyphArrangement::getStringWidth(f, x.name);
         auto plate = juce::Rectangle<float>(r.getX() + 16.0f, r.getY() - 17.0f, tw + 30.0f, 34.0f);
         g.setColour(Colour(0x40000000)); g.fillRoundedRectangle(plate.translated(0.8f, 1.4f), 17.0f);
-        g.setColour(C_INK); g.fillRoundedRectangle(plate, 17.0f);
+        g.setColour(ink); g.fillRoundedRectangle(plate, 17.0f);
         g.setFont(f);
-        g.setColour(C_COAT.darker(0.25f));
+        g.setColour(ground.darker(0.25f));
         g.drawSingleLineText(x.name, (int)std::lround(plate.getX() + 15.0f), (int)std::lround(plate.getCentreY() + 8.5f));
     }
+    /* the lit rings round the knobs */
+    if (lit)
+        for (auto &s : scales) {
+            juce::Path ring;
+            ring.addCentredArc(s.c.x, s.c.y, s.r - 5.0f, s.r - 5.0f, 0.0f, -0.75f * PI, 0.75f * PI, true);
+            um_skin::glowStroke(g, ring, um_skin::glow(skin, s.c.x, W));
+        }
     /* the knobs' scales: white ticks round them (a longer one at the middle of a bipolar knob, at each end) */
     for (auto &s : scales)
         for (int q = 0; q < s.steps; q++) {
@@ -392,7 +445,7 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
             float r0 = s.r - (big ? 2.0f : 0.0f), r1 = s.r + (big ? 9.0f : 6.0f);
             float sx = std::sin(a), sy = -std::cos(a);
             g.setColour(Colour(0x30000000)); g.drawLine(s.c.x + sx * r0 + 0.5f, s.c.y + sy * r0 + 0.7f, s.c.x + sx * r1 + 0.5f, s.c.y + sy * r1 + 0.7f, big ? 2.6f : 2.0f);
-            g.setColour(C_INK.withAlpha(0.92f)); g.drawLine(s.c.x + sx * r0, s.c.y + sy * r0, s.c.x + sx * r1, s.c.y + sy * r1, big ? 2.2f : 1.6f);
+            g.setColour(ink.withAlpha(0.92f)); g.drawLine(s.c.x + sx * r0, s.c.y + sy * r0, s.c.x + sx * r1, s.c.y + sy * r1, big ? 2.2f : 1.6f);
         }
     /* the print: white (and red) on the blue, a hair of shadow */
     for (auto &t : texts) {
@@ -416,13 +469,14 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         g.setFont(font);
         g.setColour(Colour(0x38000000));
         g.drawSingleLineText(t.s, (int)std::lround(x + 0.6f), (int)std::lround(t.at.y + 0.9f));
-        g.setColour(t.c);
+        g.setColour(t.c == C_INK ? ink : t.c == C_INK2 ? ink.withAlpha(0.75f) : t.c == C_RED ? Colour(K.accent) : t.c);
         g.drawSingleLineText(t.s, (int)std::lround(x), (int)std::lround(t.at.y));
     }
     /* the oscillator mode's second LED's word, the envelope keys' row line */
     /* the screws at the corners (one a little turned, one scratched round by a screwdriver that slipped) */
     const juce::Point<float> sc[4] = { { W * 0.5f - 300, 12 }, { W * 0.5f + 300, 12 }, { W * 0.5f - 300, H - 13 }, { W * 0.5f + 300, H - 13 } };
     for (int k = 0; k < 4; k++) um_art::screw(g, sc[k], 6.0f, 0x5C40u + (juce::uint32)k, true);
+    if (classic) {   /* (the years of use: the old coat's only) */
     um_art::scratch(g, { W - 58, 40 }, 2.6f, 18, 0.3f, 0.5f, 0x71u);
     um_art::scratch(g, { 16, H - 60 }, -1.2f, 14, 0.2f, 0.35f, 0x72u);
     /* years of use: a scratch across the bottom edge, the coat chipped at two corners down to the steel */
@@ -431,6 +485,7 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
     um_art::scratch(g, { 520, 150 }, 0.1f, 22, 0.2f, 0.25f, 0x75u);
     um_art::chip(g, { W - 54, H - 44, 30, 20 }, 3, 0xC21u);
     um_art::chip(g, { 6, 6, 24, 18 }, 0, 0xC22u);
+    }
     /* the brand's plaque, top right */
     if (tag.isValid()) {
         float pw = 170.0f, ph = pw * (float)tag.getHeight() / (float)juce::jmax(1, tag.getWidth());
@@ -442,7 +497,7 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
     }
     /* the version, small, under the plaque */
     g.setFont(F.print(15.0f));
-    g.setColour(C_INK2.withAlpha(0.8f));
+    g.setColour(ink.withAlpha(0.6f));
     juce::String ver = "v" + juce::String(JucePlugin_VersionString);
     g.drawSingleLineText(ver, (int)(W - 170.0f - juce::GlyphArrangement::getStringWidth(F.print(15.0f), ver) * 0.5f), 140);
 }
@@ -454,17 +509,17 @@ void PanelView::paint(juce::Graphics &g)
     const float need = juce::jlimit(1.0f, 2.5f, std::ceil(full * 2.0f) / 2.0f);
     if (!face.isValid()) {
         float s0 = juce::jmin(need, 1.0f);
-        if (coatImg == nullptr || coatScale < s0 - 0.01f) { delete coatImg; coatImg = new juce::Image(makeCoat(s0, nullptr)); coatScale = s0; }
-        composeFace(coatScale);
+        if (coatImg[skin] == nullptr || coatScale[skin] < s0 - 0.01f) { delete coatImg[skin]; coatImg[skin] = new juce::Image(makeCoat(skin, s0, nullptr)); coatScale[skin] = s0; }
+        composeFace(coatScale[skin]);
     }
     if (need > faceScale + 0.01f && !upgrading && !sharp.moving) {
-        if (coatScale >= need - 0.01f) composeFace(coatScale);
+        if (coatScale[skin] >= need - 0.01f) composeFace(coatScale[skin]);
         else startUpgrade(need);
     }
     g.drawImage(face, juce::Rectangle<float>(0, 0, W, H), juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, density, faceScale, [this](juce::Graphics &zg, float zd) {
         auto part = sharp.r.expanded(4.0f).getIntersection({ 0, 0, W, H });
-        auto coat = makeCoat(juce::jmin(zd, 3.5f), nullptr, part);
+        auto coat = makeCoat(skin, juce::jmin(zd, 3.5f), nullptr, part);
         paintFace(zg, coat, part);
     });
 }
