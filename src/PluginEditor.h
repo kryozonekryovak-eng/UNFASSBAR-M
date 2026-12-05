@@ -16,6 +16,7 @@
 #include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+"SkinSelector.h"
 #include <thread>
 #include <atomic>
 #include <functional>
@@ -319,13 +320,20 @@ public:
     explicit UmEditor(UmProcessor &);
     ~UmEditor() override;
     void resized() override;
-    void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0b0d)); }
+    void paint(juce::Graphics &g) override
+    {
+        g.fillAll(juce::Colour(0xff0b0b0d));
+        if (currentSkin.isValid())
+            g.drawImage(currentSkin, getLocalBounds().toFloat());
+    }
     um_ui::Shell &getShell() { return shell; }
     void fitLayout();
 private:
-    UmProcessor &proc;
+UmProcessor &proc;
     juce::SharedResourcePointer<um_ui::UiResources> resources;
     um_ui::Shell shell;
+    juce::Image currentSkin;
+    SkinSelector skinSelector { [this](const juce::Image& img) { currentSkin = img; repaint(); } };
     bool ready = false;
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
     swtd::Tips tips { this, "unfassbar-m", kTips };
