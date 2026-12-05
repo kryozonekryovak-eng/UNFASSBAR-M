@@ -323,6 +323,7 @@ public:
     um_ui::Shell &getShell() { return shell; }
     void fitLayout();
 private:
+ juce::ComboBox skinSelector; 
     UmProcessor &proc;
     juce::SharedResourcePointer<um_ui::UiResources> resources;
     um_ui::Shell shell;
