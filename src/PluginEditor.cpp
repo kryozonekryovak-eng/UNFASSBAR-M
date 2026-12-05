@@ -554,6 +554,16 @@ Shell::Shell(UmProcessor &p) : proc(p), palette(*this), panel(*this)
 {
     addChildComponent(palette);
     addAndMakeVisible(panel);
+    skinSelector.addItem("Classic Blue", 1);
+skinSelector.addItem("Skin 2", 2);
+skinSelector.addItem("Skin 3", 3);
+skinSelector.setSelectedId(1, juce::dontSendNotification);
+skinSelector.onChange = [this] {
+    const int id = skinSelector.getSelectedId();
+    // swap your UM_DATA background image here based on `id`
+    repaint();
+};
+addAndMakeVisible(skinSelector);
     palette.layout(PanelView::W, PanelView::H);
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
@@ -570,6 +580,7 @@ void Shell::setPalette(bool open)
     palette.setVisible(open);
     panel.setVisible(!open);
     resized();
+    skinSelector.setBounds(getWidth() - 280, 14, 120, 24);
     if (onLayout) onLayout();
 }
 
